@@ -1401,9 +1401,12 @@
         ${fallbackFeatures(options).includes("temperature") && a.supported_features & 4 ? `<input type="number" data-entity="${id}" data-field="position" aria-label="${escape(this._name(room))} position percent" title="Position (0% closed, 100% open)" value="${position ?? ""}" min="0" max="100" step="1" ${disabled ? "disabled" : ""}>` : ""}</div>` : ""}</div></section>`;
     }
     _deviceSchedule(state) {
-      const date = state.attributes.next_schedule_datetime ? new Date(state.attributes.next_schedule_datetime) : null;
-      const time = date && Number.isFinite(date.getTime()) ? date.toLocaleString(this._hass.locale?.language || this._hass.language, {weekday:"short",hour:"2-digit",minute:"2-digit"}) : state.attributes.next_schedule_change;
-      return state.attributes.schedule_id && time ? `${text(this._hass,"next")} ${time} · ${state.attributes.next_schedule_state ?? ""}` : state.attributes.schedule_id ? state.attributes.schedule_name : text(this._hass,"no_schedule");
+      const attributes = state.attributes;
+      // Older integrations omit this field; absence does not mean unassigned.
+      if (isStoredHotWaterSwitch(state) && !Object.hasOwn(attributes, "schedule_id")) return "";
+      const date = attributes.next_schedule_datetime ? new Date(attributes.next_schedule_datetime) : null;
+      const time = date && Number.isFinite(date.getTime()) ? date.toLocaleString(this._hass.locale?.language || this._hass.language, {weekday:"short",hour:"2-digit",minute:"2-digit"}) : attributes.next_schedule_change;
+      return attributes.schedule_id && time ? `${text(this._hass,"next")} ${time} · ${attributes.next_schedule_state ?? ""}` : attributes.schedule_id ? attributes.schedule_name : text(this._hass,"no_schedule");
     }
     _formatPower(value, unit = "W") {
       const reading = String(value).trim();

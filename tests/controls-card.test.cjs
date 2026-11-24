@@ -1223,6 +1223,52 @@ function addStoredHotWaterSwitch(card, extra = {}, entity_id = 'switch.stored_ho
   card._entries.push({entity_id,platform:'wiser',translation_key:'hot_water',config_entry_id:'hub-a',device_id:'device-stored-hot-water'});
   return hotWater;
 }
+test('stored hot-water switches render the schedule attributes exposed by the integration', () => {
+  const {card} = setup();
+  const hotWater = addStoredHotWaterSwitch(card, {
+    schedule_id:9,
+    schedule_name:'Hot Water',
+    next_day_change:'Tuesday',
+    next_schedule_change:'07:00:00',
+    next_schedule_datetime:'2026-11-24T07:00:00Z',
+    next_schedule_state:'On',
+  });
+  hotWater.state = 'off';
+  card.setConfig({device_types:['hot_water']});
+  assert.match(card._deviceSchedule(hotWater),/Next .*07:00.* · On/);
+  assert.match(card.shadowRoot.innerHTML,/Next .*07:00.* · On/);
+  assert.doesNotMatch(card.shadowRoot.innerHTML,/No schedule assigned/);
+
+  hotWater.attributes.next_schedule_state = 'Off';
+  card._render();
+  assert.match(card.shadowRoot.innerHTML,/Next .*07:00.* · Off/);
+  hotWater.attributes.next_schedule_datetime = 'invalid';
+  assert.equal(card._deviceSchedule(hotWater),'Next 07:00:00 · Off');
+  delete hotWater.attributes.next_schedule_datetime;
+  delete hotWater.attributes.next_schedule_change;
+  assert.equal(card._deviceSchedule(hotWater),'Hot Water');
+  hotWater.attributes.schedule_id = 0;
+  card._render();
+  assert.equal(card._deviceSchedule(hotWater),'No schedule assigned');
+  assert.match(card.shadowRoot.innerHTML,/No schedule assigned/);
+});
+
+test('stored hot-water schedules use switch attributes without depending on circuit sensors', () => {
+  const {card} = setup();
+  const hotWater = addStoredHotWaterSwitch(card);
+  card._hass.states['sensor.hot_water'] = {entity_id:'sensor.hot_water',state:'off',attributes:{schedule_id:9,schedule_name:'Sensor schedule'}};
+  card._entries.push({entity_id:'sensor.hot_water',platform:'wiser',config_entry_id:'hub-a',device_id:'device-stored-hot-water'});
+  card.setConfig({device_types:['hot_water']});
+  assert.equal(card._deviceSchedule(hotWater),'');
+  assert.doesNotMatch(card.shadowRoot.innerHTML,/No schedule assigned|Sensor schedule/);
+  hotWater.attributes.schedule_id = 12;
+  hotWater.attributes.schedule_name = 'Switch schedule';
+  assert.equal(card._deviceSchedule(hotWater),'Switch schedule');
+  delete card._hass.states['sensor.hot_water'];
+  assert.equal(card._deviceSchedule(hotWater),'Switch schedule');
+  hotWater.attributes.schedule_id = 0;
+  assert.equal(card._deviceSchedule(hotWater),'No schedule assigned');
+});
 test('appliances show related power usage as their primary reading', () => {
   const {card} = setup();
   addPlug(card);
