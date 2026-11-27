@@ -1103,6 +1103,32 @@
       const name = roomConfig(this._config || {}, room.entity_id).name;
       return entityDisplayName(this._hass, room, name ?? [{type:"area"}]);
     }
+    _externalTemperature(room) {
+      const attributes = room.attributes;
+      const source = attributes.external_temperature_sensor;
+      if (!room.entity_id.startsWith("climate.") || attributes.is_external_temperature_feedback !== true
+        || typeof source !== "string" || !/^sensor\.[a-z0-9_]+$/.test(source)) return null;
+      const sourceState = this._hass.states[source];
+      const delta = attributes.external_temperature_delta_entity_id;
+      const deltaId = typeof delta === "string" && /^sensor\.[a-z0-9_]+$/.test(delta) && this._hass.states[delta] ? delta : null;
+      return {
+        available:attributes.external_temperature_available === true && available(sourceState),
+        sourceName:sourceState ? entityDisplayName(this._hass, sourceState) : source,
+        history:sourceState || deltaId ? [...new Set([room.entity_id, ...(sourceState ? [source] : []), ...(deltaId ? [deltaId] : [])])] : [],
+      };
+    }
+    _roomIconMarkup(room, icon, status) {
+      const main = `<button class="state-icon" data-entity="${escape(room.entity_id)}" data-interaction="icon" title="${escape(status)} — open room controls" aria-label="${escape(this._name(room))}: ${escape(status)}">${this._contentIcon(room, icon)}</button>`;
+      const external = this._externalTemperature(room);
+      if (!external) return main;
+      const title = `${text(this._hass, external.available ? "external_temperature_source" : "external_temperature_unavailable", {name:external.sourceName})} · ${text(this._hass,"compare_temperature_history")}`;
+      return `<div class="state-icon-container">${main}<button type="button" class="external-temperature-badge${external.available ? "" : " unavailable"}" data-action="external-temperature-history" data-entity="${escape(room.entity_id)}" title="${escape(title)}" aria-label="${escape(title)}" ${external.history.length ? "" : "disabled"}><ha-tile-badge><ha-icon icon="${external.available ? "mdi:thermometer" : "mdi:thermometer-alert"}"></ha-icon></ha-tile-badge></button></div>`;
+    }
+    _openExternalTemperatureHistory(room) {
+      const entities = this._externalTemperature(room)?.history;
+      if (!entities?.length) return;
+      this._runAction(room, {action:"navigate",navigation_path:`/history?entity_id=${encodeURIComponent(entities.join(","))}`});
+    }
     _contentClass(options) {
       const status = temperatureStatus(options);
       return `${options.hide_state ? "hide-status" : ""} ${status === "none" ? "hide-temps" : ""} ${status === "current_only" ? "current-only" : ""} ${options.show_next_schedule === false ? "hide-next" : ""}`;
@@ -1758,6 +1784,11 @@
       if (button.dataset.action === "all-hot_water-off") { this._allDevicesOff("hot_water"); return; }
       if (button.dataset.action?.startsWith("resume-")) { this._resumeSchedules(button.dataset.action.slice(7)); return; }
       if (button.dataset.action === "retry") { this._discover(); return; }
+      if (button.dataset.action === "external-temperature-history") {
+        const room = this._rooms().find(item => item.entity_id === button.dataset.entity);
+        if (room) this._openExternalTemperatureHistory(room);
+        return;
+      }
       if (button.dataset.action === "secondary-more-info") {
         const entityId = this._config._panel_card_click
           ? button.closest?.(".room[data-entity]")?.dataset.entity
@@ -1790,6 +1821,7 @@
       const button = event.target.closest?.("button[data-entity][data-interaction]:not([data-action])");
       const room = button && !button.disabled ? this._rooms().find(room => room.entity_id === button.dataset.entity) : null;
       if (room) return {room, scope:button.dataset.interaction === "icon" ? "icon" : "card"};
+      if (event.target.closest?.("button[data-action='external-temperature-history']")) return null;
       if (event.target.closest?.("hui-card-features,input,select,textarea")) return null;
       const card = event.target.closest?.(".room[data-entity]");
       const cardRoom = card && this._rooms().find(item => item.entity_id === card.dataset.entity);
@@ -2628,6 +2660,44 @@
           min-width:0;
           line-height:20px
         }
+        .top .state-icon-container {
+          position:relative;
+          grid-column:1;
+          grid-row:1 / 4;
+          align-self:start;
+          width:38px;
+          height:38px;
+          /* Match ha-tile-container's icon slot: badge offsets are measured
+             from this padded box, not from the visible icon circle. */
+          padding:6px;
+          margin:-6px;
+          transform:translateY(5px)
+        }
+        .state-icon-container .state-icon {
+          transform:none
+        }
+        .external-temperature-badge {
+          position:absolute;
+          top:3px;
+          inset-inline-end:3px;
+          display:inline-flex;
+          align-items:center;
+          justify-content:center;
+          min-height:0;
+          padding:0;
+          border:0;
+          background:transparent
+        }
+        .external-temperature-badge ha-icon {
+          --mdc-icon-size:inherit
+        }
+        .external-temperature-badge.unavailable ha-tile-badge {
+          --tile-badge-background-color:var(--warning-color,var(--orange-color))
+        }
+        .external-temperature-badge:focus-visible {
+          outline:2px solid var(--primary-color);
+          outline-offset:1px
+        }
         .secondary-heading-line .temps {
           flex:0 0 auto;
           line-height:24px;
@@ -2889,14 +2959,14 @@
         const passiveTemperatureMarkup = escape(this._temperature(a.current_temperature));
         const statusMarkup = this._contentStatus(room, status + (a.is_boosted ? " · Boost" : a.is_override ? " · Override" : ""));
         const headerMarkup = passive
-          ? `<div class="top aligned-header passive-header ${options.temperature_focus === "target" ? "target-focus" : ""} ${secondary ? "has-secondary" : ""} ${this._contentClass(options)}"><button class="state-icon" data-entity="${id}" data-interaction="icon" title="${escape(status)} — open room controls" aria-label="${escape(this._name(room))}: ${status}">${this._contentIcon(room, icon)}</button>
+          ? `<div class="top aligned-header passive-header ${options.temperature_focus === "target" ? "target-focus" : ""} ${secondary ? "has-secondary" : ""} ${this._contentClass(options)}">${this._roomIconMarkup(room, icon, status)}
           <div class="secondary-layout"><div class="secondary-heading-line"><button class="name" data-entity="${id}" data-interaction="card" title="Open room controls"><strong>${escape(this._name(room))}</strong></button><div class="temps" title="Current ${escape(unit)}" aria-label="Current ${escape(this._temperature(a.current_temperature))}">${passiveTemperatureMarkup}</div></div>
           <div class="secondary-primary-line"><span class="status">${statusMarkup}</span><div class="passive-range" title="Lower and upper target ${escape(unit)}" aria-label="Lower target ${escape(this._temperature(a.target_temp_low))}; Upper target ${escape(this._temperature(a.target_temp_high))}">${escape(target)}</div></div>
           <div class="passive-schedule-line">${secondary || ""}<div class="next schedule-next" title="${escape(next)}" aria-label="${escape(next)}">${nextMarkup}</div></div></div></div>`
-          : secondary ? `<div class="top has-secondary ${this._contentClass(options)}"><button class="state-icon" data-entity="${id}" data-interaction="icon" title="${escape(status)} — open room controls" aria-label="${escape(this._name(room))}: ${status}">${this._contentIcon(room, icon)}</button>
+          : secondary ? `<div class="top has-secondary ${this._contentClass(options)}">${this._roomIconMarkup(room, icon, status)}
           <div class="secondary-layout"><div class="secondary-heading-line"><button class="name" data-entity="${id}" data-interaction="card" title="Open room controls"><strong>${escape(this._name(room))}</strong></button><div class="temps" title="Current ${escape(unit)} → target ${escape(unit)}" aria-label="Current ${escape(this._temperature(a.current_temperature))}; Target ${escape(target)}">${temperatureMarkup}</div></div>
           <div class="secondary-primary-line"><span class="status">${statusMarkup}</span>${options.hide_state ? secondary : ""}<div class="next schedule-next" title="${escape(next)}" aria-label="${escape(next)}">${nextMarkup}</div></div>${options.hide_state ? "" : secondary}</div></div>`
-          : `<div class="top aligned-header ${this._contentClass(options)}"><button class="state-icon" data-entity="${id}" data-interaction="icon" title="${escape(status)} — open room controls" aria-label="${escape(this._name(room))}: ${status}">${this._contentIcon(room, icon)}</button>
+          : `<div class="top aligned-header ${this._contentClass(options)}">${this._roomIconMarkup(room, icon, status)}
           <div class="secondary-layout"><div class="secondary-heading-line"><button class="name" data-entity="${id}" data-interaction="card" title="Open room controls"><strong>${escape(this._name(room))}</strong></button><div class="temps" title="Current ${escape(unit)} → target ${escape(unit)}" aria-label="Current ${escape(this._temperature(a.current_temperature))}; Target ${escape(target)}">${temperatureMarkup}</div></div>
           <div class="secondary-primary-line"><span class="status">${statusMarkup}</span><div class="next schedule-next" title="${escape(next)}" aria-label="${escape(next)}">${nextMarkup}</div></div></div></div>`;
         const glow = heating ? heatingGlow(options) : "off";

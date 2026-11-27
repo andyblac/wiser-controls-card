@@ -16,6 +16,7 @@ device-specific bulk actions.
 - Visual editor with per-device or per-type Master configuration
 - Native Home Assistant Tile features, interactions, icons and state displays
 - Multiple Wiser hub support
+- External temperature feedback indicator with a link to temperature and delta history
 - English, German, French and Hungarian localisation
 
 ## Quick start
@@ -32,6 +33,16 @@ type: custom:wiser-controls-card
 The card discovers supported entities automatically. Use the visual editor to
 select hubs and device types, choose the number of devices per row, hide or
 reorder devices and configure content, interactions and features.
+
+Rooms with an assigned external temperature feedback sensor show a small
+native Home Assistant thermometer badge on their main icon. Select it to open
+Home Assistant History with the Wiser climate, external sensor and room
+temperature delta sensor selected.
+The delta is **external temperature minus Wiser temperature**. A warning colour
+indicates an unavailable or stale external reading; recorded history remains
+accessible. This requires the integration's external temperature feedback
+metadata. Older integrations and rooms with external actuator assignments alone
+do not show the badge. Missing delta entities are omitted from the history link.
 
 Existing `custom:wiser-rooms-card` configurations continue to load. Opening and
 saving one in the visual editor migrates it to `custom:wiser-controls-card` and

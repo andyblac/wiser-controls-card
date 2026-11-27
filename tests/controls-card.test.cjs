@@ -565,6 +565,72 @@ test('heating room icons distinguish active heating from idle', () => {
   assert.match(html, /data-room-icon="climate\.lounge" icon="mdi:radiator-disabled"/);
 });
 
+test('external temperature feedback badges link the Wiser, external and delta histories', () => {
+  const {card,states,calls} = setup();
+  const room = states['climate.bedroom'];
+  Object.assign(room.attributes,{
+    is_external_temperature_feedback:true,
+    external_temperature_sensor:'sensor.external_temperature',
+    external_temperature_available:true,
+    external_temperature_delta_entity_id:'sensor.bedroom_delta',
+  });
+  states['sensor.external_temperature'] = {entity_id:'sensor.external_temperature',state:'19.5',attributes:{friendly_name:'External <sensor>',unit_of_measurement:'°C'}};
+  states['sensor.bedroom_delta'] = {entity_id:'sensor.bedroom_delta',state:'-0.5',attributes:{unit_of_measurement:'°C'}};
+  let navigation;
+  card._runAction = (source, action) => { navigation = {source,action}; };
+  card.setConfig({entities:[room.entity_id]});
+  assert.match(card.shadowRoot.innerHTML,/data-action="external-temperature-history"/);
+  assert.match(card.shadowRoot.innerHTML,/class="state-icon-container"/);
+  assert.match(card.shadowRoot.innerHTML,/<ha-tile-badge><ha-icon icon="mdi:thermometer"><\/ha-icon><\/ha-tile-badge>/);
+  assert.match(card.shadowRoot.innerHTML,/External &lt;sensor&gt;/);
+  const button = {dataset:{action:'external-temperature-history',entity:room.entity_id}};
+  card._click({target:{closest:() => button}});
+  assert.equal(navigation.source,room);
+  assert.equal(navigation.action.action,'navigate');
+  assert.equal(decodeURIComponent(navigation.action.navigation_path),'/history?entity_id=climate.bedroom,sensor.external_temperature,sensor.bedroom_delta');
+  assert.equal(calls.length,0);
+
+  for (const attributes of [{is_passive:true,target_temp_low:18,target_temp_high:22}, {is_passive:false}]) {
+    Object.assign(room.attributes,attributes);
+    card.setConfig({entities:[room.entity_id],device_options:{[room.entity_id]:{temperature_focus:'none',hide_state:true,secondary_status:{entity:'sensor.external_temperature',state_content:['state']}}}});
+    assert.match(card.shadowRoot.innerHTML,/data-action="external-temperature-history"/);
+  }
+  const event = {target:{closest:selector => selector === "button[data-action='external-temperature-history']" ? button : null}};
+  assert.equal(card._interactionTarget(event),null);
+});
+
+test('external temperature badges reflect stale sources and missing delta entities without guessing assignments', () => {
+  const {card,states} = setup();
+  const room = states['climate.bedroom'];
+  Object.assign(room.attributes,{is_external_room_control:true,external_climate_entities:['climate.other']});
+  assert.equal(card._externalTemperature(room),null);
+  Object.assign(room.attributes,{is_external_temperature_feedback:true,external_temperature_sensor:'sensor.external_temperature',external_temperature_available:false,external_temperature_delta_entity_id:'sensor.missing_delta'});
+  states['sensor.external_temperature'] = {entity_id:'sensor.external_temperature',state:'unknown',attributes:{}};
+  card.setConfig({entities:[room.entity_id]});
+  assert.match(card.shadowRoot.innerHTML,/class="external-temperature-badge unavailable"/);
+  assert.match(card.shadowRoot.innerHTML,/<ha-tile-badge><ha-icon icon="mdi:thermometer-alert"><\/ha-icon><\/ha-tile-badge>/);
+  assert.match(card.shadowRoot.innerHTML,/unavailable or stale/);
+  assert.equal(card._externalTemperature(room).history.join(','),'climate.bedroom,sensor.external_temperature');
+  states['sensor.external_temperature'].state = '20';
+  assert.equal(card._externalTemperature(room).available,false);
+  room.attributes.external_temperature_available = true;
+  assert.equal(card._externalTemperature(room).available,true);
+  states['sensor.external_temperature'].state = 'unavailable';
+  assert.equal(card._externalTemperature(room).available,false);
+  delete states['sensor.external_temperature'];
+  assert.equal(card._externalTemperature(room).history.length,0);
+  assert.match(card._roomIconMarkup(room,'mdi:radiator','Idle'),/disabled>/);
+  let navigated = false;
+  card._runAction = () => { navigated = true; };
+  card._openExternalTemperatureHistory(room);
+  assert.equal(navigated,false);
+  room.attributes.external_temperature_sensor = 'javascript:alert(1)';
+  assert.equal(card._externalTemperature(room),null);
+  room.attributes.external_temperature_sensor = 'sensor.external_temperature';
+  room.attributes.is_external_temperature_feedback = false;
+  assert.equal(card._externalTemperature(room),null);
+});
+
 test('optional heating glow appears only while a configured room is actively heating', () => {
   const {card,states} = setup();
   card.setConfig({device_types:['heating'],device_options:{
