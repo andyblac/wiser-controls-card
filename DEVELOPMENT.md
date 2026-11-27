@@ -11,7 +11,7 @@ editing and assembled at build time; no extra browser requests are introduced.
 | `src/wiser-controls-panel.js` | Panel navigation, device details, settings and previews |
 | `src/localize/` | Home Assistant localisation integration and translation fallbacks |
 | `scripts/card-source.cjs` | Includes the editor and CSS inside the card's private scope |
-| `scripts/build.mjs` | Assembles translations, card, panel and embedded device images |
+| `scripts/build.mjs` | Assembles translations, card and panel with shared integration image URLs |
 
 The editor shares private card helpers. Its source is a build fragment, not a
 standalone browser module. Keep the source slots in place; the assembler rejects

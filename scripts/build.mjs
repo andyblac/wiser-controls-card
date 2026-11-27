@@ -5,25 +5,26 @@ import cardSource from "./card-source.cjs";
 const root = new URL("../", import.meta.url);
 const source = cardSource.loadCardSource(fileURLToPath(root));
 const panelSource = readFileSync(new URL("src/wiser-controls-panel.js", root), "utf8");
+// Shared artwork is owned and served by the Wiser integration.
 const deviceImages = {
-  Controller:"src/images/devices/controller.png",
-  RoomStat:"src/images/devices/room-thermostat.png",
-  SmartPlug:"src/images/devices/smart-plug.png",
-  TemperatureHumiditySensor:"src/images/devices/temperature-humidity.png",
-  iTRV:"src/images/devices/radiator-thermostat.png",
-  UnderFloorHeating:"src/images/devices/underfloor-heating.png",
-  HeatingActuator:"src/images/devices/heating-actuator.png",
-  DimmableLight:"src/images/devices/dimmer.png",
-  OnOffLight:"src/images/devices/power.png",
-  Shutter:"src/images/devices/shutter.png",
-  SmokeAlarmDevice:"src/images/devices/smoke.png",
-  WaterLeakageSensor:"src/images/devices/leak.png",
-  MotionLightSensor:"src/images/devices/motion.png",
-  WindowDoorSensor:"src/images/devices/window.png",
-  CFMT:"src/images/devices/cfmt.png",
-  PowerTagE:"src/images/devices/powertag.png",
-  ButtonPanel:"src/images/devices/button.png",
-  BoilerInterface:"src/images/devices/boiler.png",
+  Controller:"/wiser/images/devices/controller-1f2289b1e069.png",
+  RoomStat:"/wiser/images/devices/room-thermostat-96a0282302ff.png",
+  SmartPlug:"/wiser/images/devices/smart-plug-d70ea0a5c8fa.png",
+  TemperatureHumiditySensor:"/wiser/images/devices/temperature-humidity-e0a65cbbbe69.png",
+  iTRV:"/wiser/images/devices/radiator-thermostat-8b46c87057f5.png",
+  UnderFloorHeating:"/wiser/images/devices/underfloor-heating-294496f73e30.png",
+  HeatingActuator:"/wiser/images/devices/heating-actuator-76cee27af6b3.png",
+  DimmableLight:"/wiser/images/devices/dimmer-158e00808b07.png",
+  OnOffLight:"/wiser/images/devices/power-ad92e028d8ca.png",
+  Shutter:"/wiser/images/devices/shutter-d6e8c363b825.png",
+  SmokeAlarmDevice:"/wiser/images/devices/smoke-22b35580503d.png",
+  WaterLeakageSensor:"/wiser/images/devices/leak-50a4b1483b20.png",
+  MotionLightSensor:"/wiser/images/devices/motion-97f49730b2a3.png",
+  WindowDoorSensor:"/wiser/images/devices/window-ca6e66633d95.png",
+  CFMT:"/wiser/images/devices/cfmt-6e3d9891e456.png",
+  PowerTagE:"/wiser/images/devices/powertag-07b451795175.png",
+  ButtonPanel:"/wiser/images/devices/button-abf82a54f634.png",
+  BoilerInterface:"/wiser/images/devices/boiler-258054e2342d.png",
 };
 const localizeSource = readFileSync(new URL("src/localize/localize.js", root), "utf8");
 const translations = Object.fromEntries([
@@ -48,11 +49,10 @@ for (const model of Object.keys(deviceImages)) {
 const output = new URL("dist/", root);
 mkdirSync(output, {recursive:true});
 const localize = localizeSource.replace(translationsToken, JSON.stringify(translations));
-const embeddedPanelSource = Object.entries(deviceImages).reduce((embedded,[model,path]) => {
-  const image = readFileSync(new URL(path, root)).toString("base64");
-  return embedded.replaceAll(deviceImageToken(model),`data:image/png;base64,${image}`);
+const sharedPanelSource = Object.entries(deviceImages).reduce((panel,[model,url]) => {
+  return panel.replaceAll(deviceImageToken(model),url);
 },panelSource.replaceAll(versionToken, build.version));
-const body = `${localize}\n${source.replaceAll(versionToken, build.version)}\n${embeddedPanelSource}`;
+const body = `${localize}\n${source.replaceAll(versionToken, build.version)}\n${sharedPanelSource}`;
 const bundle = `/*! WISER-CARD-VERSION wiser-controls-card ${build.version} */\n${body}`;
 const legacyBundle = `/*! WISER-CARD-VERSION wiser-rooms-card ${build.version} */\n${body}`;
 writeFileSync(new URL("wiser-controls-card.js", output), bundle);

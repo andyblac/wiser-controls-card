@@ -88,3 +88,5 @@ error.
 ## License
 
 [MIT](LICENSE)
+
+Device artwork requires a Wiser integration release containing the shared image catalogue (issue #841). Under **UI options**, **Pre-cache resource images** is enabled by default. Disable it on every Wiser hub to load artwork only when needed, then reload the browser. Cards use identical image URLs so the browser can reuse cached downloads.
