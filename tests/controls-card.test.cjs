@@ -39,6 +39,12 @@ function setup({presetFeature,hotWaterPresetFeature} = {}) {
     'climate.hot_water': {entity_id:'climate.hot_water',state:'auto',attributes:{temperature:55,hvac_modes:['auto','off']}},
   };
   const nativeText = {
+    'ui.card.toggle-group.all_off':'All off',
+    'ui.common.none':'None',
+    'ui.card.script.cancel_all':'Cancel all',
+    'ui.dialogs.entity_registry.editor.device_classes.cover.shutter':'Shutter',
+    'ui.panel.lovelace.editor.card.light.name':'Light',
+    'ui.panel.config.zha.network.caption':'Zigbee',
     'component.climate.entity_component._.state.heat':'Heating',
     'component.climate.entity_component._.state.cool':'Cool',
     'component.wiser.entity.switch.passive_mode.name':'Passive mode',
@@ -1819,7 +1825,7 @@ test('All renders separate heating and shutter grids while single filters omit h
   assert.match(markup,/heading-heating/);
   assert.match(markup,/heading-shutters/);
   assert.match(markup,/heading-heating[^]*?1 of 3 rooms heating · 1 unavailable/);
-  assert.match(markup,/heading-shutters[^]*?1 of 1 shutter open/);
+  assert.match(markup,/heading-shutters[^]*?1 of 1 Shutter open/);
   assert.match(markup,/heading-heating[^]*?data-action="all-off"/);
   assert.match(markup,/heading-shutters[^]*?data-action="all-close"/);
   const header = markup.slice(markup.indexOf('<header'), markup.indexOf('</header>'));
@@ -1830,7 +1836,7 @@ test('All renders separate heating and shutter grids while single filters omit h
   assert.ok(markup.indexOf('rooms-shutters') < markup.indexOf('data-key="cover.office"'));
   card.setConfig({device_types:['shutters']});
   assert.doesNotMatch(card.shadowRoot.innerHTML,/data-key="heading-/);
-  assert.match(card.shadowRoot.innerHTML,/<header[^]*?1 of 1 shutter open[^]*?<\/header>/);
+  assert.match(card.shadowRoot.innerHTML,/<header[^]*?1 of 1 Shutter open[^]*?<\/header>/);
 });
 
 test('lights and smart plugs are detected, sectioned, filtered and controlled', async () => {
@@ -2918,11 +2924,11 @@ test('localization follows the other Wiser cards and prefers Home Assistant text
   const panelHass = {language:'fr',localize:key => ({
     'panel.home':'Accueil natif',
     'ui.dialogs.more_info_control.logbook':'Journal natif',
-    'ui.panel.config.devices.data_table.manufacturer':'Fabricant natif',
+    'ui.panel.config.devices.data_table.firmware_version':'Micrologiciel natif',
   })[key] || key};
   assert.equal(localize(panelHass, 'panel_overview'), 'Accueil natif');
   assert.equal(localize(panelHass, 'panel_detail_activity'), 'Journal natif');
-  assert.equal(localize(panelHass, 'panel_device_manufacturer'), 'Fabricant natif');
+  assert.equal(localize(panelHass, 'panel_device_firmware'), 'Micrologiciel natif');
   assert.equal(localize({language:'fr',localize:key => key}, 'panel_overview'), '');
   assert.equal(localize({language:'de',localize:key => key}, 'shutters'), '');
 });
@@ -3155,4 +3161,49 @@ test('OpenTherm schedule action preserves the mode token offered by either backe
     states[id].state=auto;
     assert.equal(card._scheduleModeTargets('hot_water').length,0);
   }
+});
+
+
+test('canonical OpenTherm boosts preserve saved icon selections and translated editor options', async () => {
+  class PresetFeature {
+    constructor(){
+      this.style={};
+      this.shadowRoot={querySelector:()=>this._wiserIconControl,replaceChildren:(_style,control)=>{this.renderedControl=control;}};
+      this._valueChanged=event=>{this.chosenMode=event.detail.value;};
+    }
+    _availableModes(){return [];}
+    _render(){this.menuModes=this._availableModes(this._stateObj);}
+    requestUpdate(){}
+  }
+  const {card,elements}=setup({hotWaterPresetFeature:PresetFeature});
+  const state=addHotWater(card,{
+    operation_list:['off','manual','auto','Hand Wash','boost_15m'],
+    opentherm_presets:[{name:'Hand Wash',mode:'Hand Wash',duration_minutes:0},
+      {name:'Boost 15 Mins',mode:'boost_15m',duration_minutes:15,temperature:55}],
+  });
+  card._hass={...card._hass,language:'fr',formatEntityState:(_state,mode)=>mode==='boost_15m'?'Boost 15 min':mode};
+  await new Promise(resolve=>setImmediate(resolve));
+  const feature=new PresetFeature();feature._hass=card._hass;feature._stateObj=state;
+  feature.getRootNode=()=>({host:{localName:'wiser-controls-card',getBoundingClientRect:()=>({width:300})}});
+  feature._config={style:'icons',preset_modes:['Hand Wash','Boost 15 Mins']};
+  feature._render();
+  assert.equal(feature.renderedControl.options.map(option=>option.value).join(','),'Hand Wash,boost_15m');
+  assert.equal(feature.renderedControl.options[1].label,'Boost 15 min');
+  assert.equal(feature.renderedControl.options[1].ariaLabel,'Boost 15 min');
+  const editor=new elements['wiser-hot-water-presets-editor']();
+  editor.hass=card._hass;editor.context={entity_id:state.entity_id};editor.setConfig(feature._config);
+  assert.equal(editor._form.data.preset_modes.join(','),'Hand Wash,boost_15m');
+  assert.equal(editor._form.schema.at(-1).selector.select.options.map(option=>option.value).join(','),'Hand Wash,boost_15m');
+  assert.equal(editor._form.schema.at(-1).selector.select.options[1].label,'Boost 15 min');
+});
+
+test('OpenTherm header boost menu resolves legacy names and sends canonical service values',async()=>{
+  const {card,calls}=setup();
+  const state=addHotWater(card,{operation_list:['off','manual','auto','boost_15m'],
+    opentherm_presets:[{name:'Boost 15 Mins',mode:'boost_15m',temperature:55,duration_minutes:15}]});
+  card.setConfig({device_types:['hot_water']});
+  const options=card._hotWaterBoostOptions(state);
+  assert.equal(options.length,1);assert.equal(options[0].key,'boost_15m');
+  await card._boostHotWater(state.entity_id,'Boost 15 Mins');
+  assert.equal(calls[0][2].operation_mode,'boost_15m');
 });

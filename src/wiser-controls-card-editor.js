@@ -44,9 +44,12 @@
           {name:"show_boost_remaining",label:text(this._hass,"show_boost_remaining"),selector:{boolean:{}}},
         ]}] : [customize]),
         {name:"preset_modes",label:native("preset_modes","Preset modes"),visible:{field:"customize_modes",value:true},
-          selector:{select:{multiple:true,reorder:true,options:hotWaterPresetModes(this._state()).map(value => ({value,label:value}))}}},
+          selector:{select:{multiple:true,reorder:true,options:hotWaterPresetModes(this._state()).map(value => ({value,label:hotWaterPresetLabel(this._hass,this._state(),value)}))}}},
       ];
-      this._form.data = {style,...this._config,customize_modes:Array.isArray(this._config.preset_modes)};
+      this._form.data = {style,...this._config,customize_modes:Array.isArray(this._config.preset_modes),
+        ...(Array.isArray(this._config.preset_modes)
+          ? {preset_modes:this._config.preset_modes.map(mode => hotWaterPresetMode(this._state(),mode))} : {}),
+      };
     }
   }
 

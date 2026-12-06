@@ -5,6 +5,15 @@
   // Home Assistant owns generic UI and entity-state wording. Local files only
   // provide translations for Wiser-specific concepts.
   const nativeKeys = {
+    all_off:"ui.card.toggle-group.all_off",
+    temperature_none:"ui.common.none",
+    cancel_all:"ui.card.script.cancel_all",
+    shutter_one:"ui.dialogs.entity_registry.editor.device_classes.cover.shutter",
+    shutter_other:"ui.panel.lovelace.editor.features.types.area-controls.controls_options.cover-shutter",
+    light_one:"ui.panel.lovelace.editor.card.light.name",
+    light_other:"panel.light",
+    panel_zigbee:"ui.panel.config.zha.network.caption",
+
     room_type:"ui.components.selectors.selector.types.area",
     mode:"ui.card.climate.mode",
     details:"ui.common.more_info",
@@ -37,7 +46,6 @@
     content:"ui.panel.lovelace.editor.card.generic.content",
     interactions:"ui.panel.lovelace.editor.card.generic.interactions",
     heating:"component.climate.entity_component._.state.heat",
-    heating_action:"component.climate.entity_component._.state_attributes.hvac_action.state.heating",
     cooling:"component.climate.entity_component._.state_attributes.hvac_action.state.cooling",
     cool:"component.climate.entity_component._.state.cool",
     idle:"component.climate.entity_component._.state_attributes.hvac_action.state.idle",
@@ -54,7 +62,6 @@
     panel_title:"ui.panel.config.devices.entities.control",
     panel_overview:"panel.home",
     panel_devices:"ui.panel.config.devices.caption",
-    panel_detail_control:"ui.dialogs.entity_registry.control",
     panel_detail_heating:"component.climate.entity_component._.state.heat",
     heating_action:"component.climate.entity_component._.state_attributes.hvac_action.state.heating",
     panel_detail_light:"ui.panel.lovelace.editor.card.light.name",
@@ -66,8 +73,6 @@
     panel_schedule:"ui.panel.config.helpers.types.schedule",
     panel_modes:"ui.card.alarm_control_panel.modes_label",
     panel_device_firmware:"ui.panel.config.devices.data_table.firmware_version",
-    panel_device_manufacturer:"ui.panel.config.devices.data_table.manufacturer",
-    panel_device_model:"ui.panel.config.devices.data_table.model",
     panel_device_serial:"ui.panel.config.serial.fields.serial_number",
     panel_cancel:"ui.common.cancel",
     panel_save:"ui.common.save",
@@ -111,12 +116,13 @@
     if (entry.name) return entry.name;
     if (entry.platform !== "wiser") return undefined;
     const domain = state.entity_id.split(".")[0];
-    const key = entry.translation_key
-      ? `component.wiser.entity.${domain}.${entry.translation_key}.name`
-      : ["sensor","binary_sensor"].includes(domain) && state.attributes?.device_class
-        ? `component.${domain}.entity_component.${state.attributes.device_class}.name` : undefined;
-    const label = key && nativeText(hass,key);
-    return label && !/\{[^}]+\}/.test(label) ? label : undefined;
+    const key = entry.translation_key && `component.wiser.entity.${domain}.${entry.translation_key}.name`;
+    const ownLabel = key && nativeText(hass,key);
+    if (ownLabel) return !/\{[^}]+\}/.test(ownLabel) ? ownLabel : undefined;
+    // An attribute-only translation key must still retain the native class name.
+    const label = ["sensor","binary_sensor"].includes(domain) && state.attributes?.device_class
+      && nativeText(hass,`component.${domain}.entity_component.${state.attributes.device_class}.name`);
+    return label || undefined;
   };
 
   const nativeAttribute = key => ({current_lift:"current_position",current_tilt:"current_tilt_position"})[key] || key;

@@ -66,6 +66,7 @@ test("HA-owned UI keys never have duplicate catalogue entries", () => {
   const source = readFileSync(resolve(__dirname,"../src/localize/localize.js"),"utf8");
   const block = source.split("const nativeKeys = {")[1].split("\n  };")[0];
   const nativeKeys = [...block.matchAll(/^\s*(\w+):/gm)].map(match=>match[1]);
+  assert.equal(new Set(nativeKeys).size,nativeKeys.length,"Duplicate native translation aliases");
   for (const [language,catalogue] of Object.entries(languages)) {
     assert.deepEqual(nativeKeys.filter(key=>Object.hasOwn(catalogue,key)),[],language);
   }
@@ -77,6 +78,7 @@ test("default names reuse HA catalogues while explicit names and unsupported pla
   const entry={entity_id:state.entity_id,platform:"wiser",original_name:"Battery",name:null};
   const hass={localize:key=>({"component.sensor.entity_component.battery.name":"Batterie","component.wiser.entity.sensor.heating_demand.name":"Demande de chauffage","component.wiser.entity.sensor.heating_demand_channel.name":"Demande de chauffage du canal {channel}"})[key]||""};
   assert.equal(entityLabel(hass,state,entry),"Batterie");
+  assert.equal(entityLabel(hass,state,{...entry,translation_key:"battery"}),"Batterie");
   assert.equal(entityLabel(hass,state,{...entry,translation_key:"heating_demand"}),"Demande de chauffage");
   assert.equal(entityLabel(hass,state,{...entry,name:"My battery"}),"My battery");
   assert.equal(entityLabel(hass,state,{...entry,translation_key:"heating_demand_channel"}),undefined);

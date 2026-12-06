@@ -469,11 +469,16 @@
   const storedHotWaterBoostRemaining = state => isStoredHotWaterSwitch(state) && available(state) && state.attributes.is_boosted
     ? Date.parse(state.attributes.boost_end) - Date.now() : NaN;
   const boostPresetWidthMode = width => width >= 180 ? "full" : width >= 105 ? "compact" : "icon";
+  const hotWaterPresetMode = (state,value) => {
+    const preset = state?.attributes?.opentherm_presets?.find(preset => preset?.name === value || preset?.mode === value);
+    return preset?.mode || preset?.name || value;
+  };
+  const hotWaterPresetLabel = (hass,state,mode) => hass?.formatEntityState?.(state,mode) || mode;
   const hotWaterPresetModes = state => {
     const attributes = state?.attributes || {};
     const presets = Array.isArray(attributes.opentherm_presets) ? attributes.opentherm_presets : [];
-    const names = presets.length ? presets.map(preset => preset?.name).filter(Boolean)
-      : attributes.preset_modes || (attributes.operation_list || []).filter(mode => /^boost\b/i.test(mode));
+    const names = presets.length ? presets.map(preset => preset?.mode || preset?.name).filter(Boolean)
+      : attributes.preset_modes || (attributes.operation_list || []).filter(mode => /^boost(?:\b|_)/i.test(mode));
     return [...new Set(names)].filter(name => !Array.isArray(attributes.operation_list) || attributes.operation_list.includes(name));
   };
   const requestBoostPresetUpdate = feature => typeof feature.requestUpdate === "function"
@@ -608,7 +613,7 @@
   let boostPresetPatchPromise;
   const renderHotWaterPresetIcons = (feature,state) => {
     const supported = hotWaterPresetModes(state);
-    const modes = (feature._config.preset_modes || supported).filter(mode => supported.includes(mode));
+    const modes = [...new Set((feature._config.preset_modes || supported).map(mode => hotWaterPresetMode(state,mode)))].filter(mode => supported.includes(mode));
     let control = feature._wiserIconControl;
     if (!control) {
       const style = document.createElement("style");
@@ -628,12 +633,13 @@
       feature._wiserIconSignature = undefined;
       feature.shadowRoot.replaceChildren(style,control);
     }
-    const signature = JSON.stringify(modes.map(mode => [mode,feature._presetIcon?.(mode,state)]));
+    const signature = JSON.stringify(modes.map(mode => [mode,feature._presetIcon?.(mode,state),hotWaterPresetLabel(feature._hass,state,mode)]));
     if (signature !== feature._wiserIconSignature) {
       control.options = modes.map(mode => {
         const icon = document.createElement("ha-icon");
         icon.icon = feature._presetIcon?.(mode,state) || "mdi:water";
-        return {value:mode,label:mode,ariaLabel:mode,icon};
+        const label = hotWaterPresetLabel(feature._hass,state,mode);
+        return {value:mode,label,ariaLabel:label,icon};
       });
       feature._wiserIconSignature = signature;
     }
@@ -652,7 +658,7 @@
     prototype._availableModes = function (state) {
       if (!isControlsCardPresetFeature(this) || !this._config?.style) return originalAvailableModes.call(this,state);
       const supported = hotWaterPresetModes(state);
-      return (this._config.preset_modes || supported).filter(mode => supported.includes(mode));
+      return [...new Set((this._config.preset_modes || supported).map(mode => hotWaterPresetMode(state,mode)))].filter(mode => supported.includes(mode));
     };
     const originalRender = prototype._render;
     prototype._render = function (...args) {
@@ -1621,25 +1627,25 @@
       const {opentherm_presets: presets, operation_list: operations} = room.attributes;
       if (!Array.isArray(presets) || !Array.isArray(operations)) return [];
       return presets.filter(preset => Number.isInteger(preset?.duration_minutes)
-        && preset.duration_minutes > 0 && operations.includes(preset.name)).map(preset => {
+        && preset.duration_minutes > 0 && operations.includes(preset.mode || preset.name)).map(preset => {
         const duration = durationLabel(preset.duration_minutes);
         const value = this._hass.config?.unit_system?.temperature === "°F"
           ? preset.temperature * 1.8 + 32
           : preset.temperature;
         const temperature = Number.isFinite(preset.temperature) ? this._temperature(value) : "";
         return {
-          key:preset.name,
+          key:preset.mode || preset.name,
           label:temperature ? `${temperature} · ${duration}` : duration,
           domain:"water_heater",
           service:"set_operation_mode",
-          data:{entity_id:room.entity_id,operation_mode:preset.name},
+          data:{entity_id:room.entity_id,operation_mode:preset.mode || preset.name},
         };
       });
     }
     async _boostHotWater(entityId, key) {
       if (this._busy || !selectedTypes(this._config).includes("hot_water")) return;
       const room = this._rooms().find(room => room.entity_id === entityId);
-      const option = room && this._hotWaterBoostOptions(room).find(option => option.key === key);
+      const option = room && this._hotWaterBoostOptions(room).find(option => option.key === hotWaterPresetMode(room,key));
       if (!option) { this._render(); return; }
       this._busy = true; this._error = ""; this._render();
       try { await this._hass.callService(option.domain, option.service, option.data); }

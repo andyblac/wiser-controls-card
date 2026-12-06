@@ -630,40 +630,8 @@ class WiserRoomsPanel extends HTMLElement {
           display: none;
         }
 
-        #editors > section[hidden],
-        .editor-hub-tabs[hidden] {
+        #editors > section[hidden] {
           display: none;
-        }
-
-        .editor-hub-tabs {
-          display: flex;
-          min-width: 0;
-          margin: 0 0 16px;
-          overflow-x: auto;
-          border-bottom: 1px solid var(--divider-color);
-        }
-
-        .editor-hub-tab {
-          flex: 0 0 auto;
-          min-height: 44px;
-          padding: 0 16px;
-          border: 0;
-          border-bottom: 3px solid transparent;
-          color: var(--secondary-text-color);
-          font: inherit;
-          background: transparent;
-          cursor: pointer;
-          white-space: nowrap;
-        }
-
-        .editor-hub-tab[aria-selected="true"] {
-          color: var(--primary-color);
-          border-bottom-color: currentColor;
-        }
-
-        .editor-hub-tab:focus-visible {
-          outline: 2px solid var(--primary-color);
-          outline-offset: -4px;
         }
 
         .editor-layout {
@@ -1824,7 +1792,8 @@ class WiserRoomsPanel extends HTMLElement {
       ...this._stateAttributeKeys(attributes),
       "vendor","name","room","model","product_type","product_identifier","product_model","serial_number","firmware",
       "type","uuid","device_id","node_id","zigbee_channel","displayed_signal_strength","hub_route","repeater",
-      "parent_node_id","device_reception_RSSI","device_reception_LQI","device_reception_percent",
+      "parent_node_id","device_reception_rssi","device_reception_lqi",
+      "controller_reception_rssi","controller_reception_lqi","device_reception_RSSI","device_reception_LQI","device_reception_percent",
       "controller_reception_RSSI","controller_reception_LQI","controller_reception_percent",
     ]);
     return this._availableAttributeKeys(attributes,key => !excluded.has(key));
@@ -1916,8 +1885,8 @@ class WiserRoomsPanel extends HTMLElement {
 
   _receptionSignal(attributes, prefix) {
     const parts = [];
-    const rssi = attributes[`${prefix}_RSSI`];
-    const lqi = attributes[`${prefix}_LQI`];
+    const rssi = attributes[`${prefix}_rssi`] ?? attributes[`${prefix}_RSSI`];
+    const lqi = attributes[`${prefix}_lqi`] ?? attributes[`${prefix}_LQI`];
     if (rssi !== undefined && rssi !== null) parts.push(`${rssi} RSSI`);
     if (lqi !== undefined && lqi !== null) parts.push(`${lqi} LQI`);
     return parts.join(" · ");
@@ -1931,7 +1900,7 @@ class WiserRoomsPanel extends HTMLElement {
     const serial = attributes.serial_number || device?.serial_number;
     const firmware = attributes.firmware || device?.sw_version;
     const route = attributes.hub_route
-      ? `${attributes.hub_route}${attributes.repeater ? ` (${attributes.repeater})` : ""}`
+      ? `${this._attributeValue(attributes.hub_route,"hub_route",signalState)}${attributes.repeater ? ` (${attributes.repeater})` : ""}`
       : attributes.repeater;
     const unknown = this._hass.localize?.("state.default.unknown") || "Unknown";
     const deviceReception = this._receptionSignal(attributes,"device_reception");
@@ -1944,7 +1913,9 @@ class WiserRoomsPanel extends HTMLElement {
       ].filter(Boolean),
       zigbee:[
         this._identificationCard("mdi:zigbee","panel_zigbee_channel",attributes.zigbee_channel),
-        this._identificationCard("mdi:signal","panel_signal_quality",attributes.displayed_signal_strength || signalState?.state,"panel_hub_route",route,true),
+        this._identificationCard("mdi:signal","panel_signal_quality",(attributes.displayed_signal_strength != null
+          ? this._attributeValue(attributes.displayed_signal_strength,"displayed_signal_strength",signalState)
+          : signalState && this._hass.formatEntityState?.(signalState)),"panel_hub_route",route,true),
         this._identificationCard("mdi:signal-cellular-outline","panel_device_reception",attributes.device_reception_percent ?? (deviceReception ? unknown : undefined),"panel_device_reception_details",deviceReception),
         this._identificationCard("mdi:signal-cellular-3","panel_controller_reception",attributes.controller_reception_percent ?? (controllerReception ? unknown : undefined),"panel_controller_reception_details",controllerReception,true),
       ].filter(Boolean),
@@ -2345,56 +2316,6 @@ class WiserRoomsPanel extends HTMLElement {
       ? this._activeHub
       : hubs[0];
     this._selectHub(selectedHub);
-  }
-
-  _createEditorHubTabs(ownerIndex) {
-    const tabs = document.createElement("nav");
-    tabs.className = "editor-hub-tabs";
-    tabs.hidden = this._config.hubs.length <= 1;
-    tabs.setAttribute("role", "tablist");
-    tabs.setAttribute("aria-label", this._t("panel_hubs"));
-    const buttons = this._config.hubs.map((hub, index) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "editor-hub-tab";
-      button.textContent = hub;
-      button.id = `editor-hub-tab-${ownerIndex}-${index}`;
-      button.setAttribute("role", "tab");
-      button.setAttribute("aria-controls", `editor-hub-panel-${index}`);
-      button.addEventListener("click", () => this._selectEditorHub(hub, true));
-      button.addEventListener("keydown", (event) => {
-        let next;
-        if (event.key === "ArrowRight") next = (index + 1) % this._config.hubs.length;
-        else if (event.key === "ArrowLeft") next = (index + this._config.hubs.length - 1) % this._config.hubs.length;
-        else if (event.key === "Home") next = 0;
-        else if (event.key === "End") next = this._config.hubs.length - 1;
-        else return;
-        event.preventDefault();
-        this._selectEditorHub(this._config.hubs[next], true);
-      });
-      return button;
-    });
-    tabs.replaceChildren(...buttons);
-    return {tabs, buttons};
-  }
-
-  _selectEditorHub(hub, focus = false) {
-    if (!this._config?.hubs?.includes(hub)) return;
-    this._activeEditorHub = hub;
-    const selectedIndex = this._config.hubs.indexOf(hub);
-    for (const entry of this._editorEntries) {
-      const selected = entry.hub === hub;
-      entry.section.hidden = !selected;
-      entry.hubButtons.forEach((button, index) => {
-        const active = index === selectedIndex;
-        button.setAttribute("aria-selected", String(active));
-        button.tabIndex = active ? 0 : -1;
-      });
-      if (selected) {
-        entry.preview.hass = this._hass;
-        if (focus) entry.hubButtons[selectedIndex]?.focus?.();
-      }
-    }
   }
 
   _closeEditor() {
@@ -2881,8 +2802,7 @@ class WiserRoomsPanel extends HTMLElement {
         const yaml = document.createElement("div");
         const featureDetail = document.createElement("div");
         section.id = `editor-hub-panel-${hubIndex}`;
-        section.setAttribute("role", "tabpanel");
-        section.setAttribute("aria-labelledby", `editor-hub-tab-${hubIndex}-${hubIndex}`);
+        section.setAttribute("aria-label", hub);
         layout.className = "editor-layout";
         form.className = "editor-form";
         settings.className = "panel-settings";
@@ -2917,8 +2837,6 @@ class WiserRoomsPanel extends HTMLElement {
         this._editorEntries.push(entry);
         this._previews.push(preview);
       }
-
-      this._activeEditorHub = hub;
 
       save.disabled = false;
       mode.disabled = false;

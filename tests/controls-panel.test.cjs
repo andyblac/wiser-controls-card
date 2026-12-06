@@ -681,7 +681,8 @@ test("panel settings edit only the hub selected by the panel tabs",async()=>{
   assert.equal(upstairs.section.hidden,false);
   assert.equal(upstairs.hubTabs,undefined);
   assert.equal(upstairs.columns.data.device_columns,2);
-  assert.equal(panel._activeEditorHub,"Upstairs");
+  assert.equal(upstairs.section.attributes["aria-label"],"Upstairs");
+  assert.equal(upstairs.section.attributes["aria-labelledby"],undefined);
 });
 
 test("saving panel settings preserves the selected hub tab",async()=>{
