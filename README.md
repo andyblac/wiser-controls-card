@@ -11,13 +11,14 @@ device-specific bulk actions.
 - Wiser stored-hot-water modes, temperature range, schedules and boosts
 - OpenTherm hot-water modes, target temperature, schedules and presets
 - Shutter open, stop, close and position controls
+- Per-shutter seasonal comfort details in the Controls panel’s States tab, including reference room, target positions and manual override end time in Home Assistant’s timezone
 - Light, dimmer and smart-plug controls
 - Separate sections and bulk actions for each selected device type
 - Visual editor with per-device or per-type Master configuration
 - Native Home Assistant Tile features, interactions, icons and state displays
 - Multiple Wiser hub support
 - External temperature feedback indicator with a link to temperature and delta history
-- English, German, French and Hungarian localisation
+- Danish, Dutch, English, Finnish, French, German, Hungarian, Norwegian Bokmål, Portuguese, Spanish and Swedish localisation
 
 ## Quick start
 
