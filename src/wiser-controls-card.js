@@ -748,6 +748,8 @@
   const stateContentLabel = (hass, state, content) => {
     if (isOpenThermHotWater(state) && content === "current_action") return hass?.localize?.(`${NATIVE_CURRENT_ACTION}.name`) || content;
     if (content === "state") return hass?.localize?.("ui.common.state") || "State";
+    const nativeName = state && hass?.formatEntityAttributeName?.(state, content);
+    if (nativeName) return nativeName;
     const domain = state?.entity_id?.split(".")[0];
     const key = domain ? `component.${domain}.entity_component._.state_attributes.${content}.name` : "";
     const localized = key && hass?.localize?.(key);
@@ -1118,7 +1120,7 @@
       };
     }
     _roomIconMarkup(room, icon, status) {
-      const main = `<button class="state-icon" data-entity="${escape(room.entity_id)}" data-interaction="icon" title="${escape(status)} — open room controls" aria-label="${escape(this._name(room))}: ${escape(status)}">${this._contentIcon(room, icon)}</button>`;
+      const main = `<button class="state-icon" data-entity="${escape(room.entity_id)}" data-interaction="icon" title="${escape(status)} — ${escape(text(this._hass,"details"))}" aria-label="${escape(this._name(room))}: ${escape(status)}">${this._contentIcon(room, icon)}</button>`;
       const external = this._externalTemperature(room);
       if (!external) return main;
       const title = `${text(this._hass, external.available ? "external_temperature_source" : "external_temperature_unavailable", {name:external.sourceName})} · ${text(this._hass,"compare_temperature_history")}`;
@@ -1341,6 +1343,10 @@
         if (!feature) continue;
         await feature.updateComplete;
         for (const control of feature.shadowRoot?.querySelectorAll?.("ha-control-number-buttons") || []) {
+          const attribute = control.target === "low" ? "target_temp_low"
+            : control.target === "high" ? "target_temp_high" : "temperature";
+          const label = this._hass.formatEntityAttributeName?.(currentState,attribute);
+          if (label) control.label = label;
           const active = passive ? activeTargets.has(control.target) : Boolean(attributes.is_override);
           this._setTargetOverrideControlStyle(control, active);
           if (passive && !control._wiserOverrideListener) {
@@ -1414,17 +1420,17 @@
       const color = this._nativeStateColor(room);
       const secondary = this._secondaryMarkup(room);
       const reading = position === null ? "—" : `${position}%`;
-      const header = secondary ? `<div class="top has-secondary ${this._contentClass(options)}"><button class="state-icon" data-entity="${id}" data-interaction="icon" aria-label="Open shutter details">${this._contentIcon(room, room.state === "closed" ? "mdi:window-shutter" : "mdi:window-shutter-open")}</button>
+      const header = secondary ? `<div class="top has-secondary ${this._contentClass(options)}"><button class="state-icon" data-entity="${id}" data-interaction="icon" aria-label="${escape(text(this._hass,"details"))}">${this._contentIcon(room, room.state === "closed" ? "mdi:window-shutter" : "mdi:window-shutter-open")}</button>
         <div class="secondary-layout"><div class="secondary-heading-line"><button class="name" data-entity="${id}" data-interaction="card"><strong>${escape(this._name(room))}</strong></button><div class="temps">${reading}</div></div>
         <div class="secondary-primary-line"><span class="status">${this._contentStatus(room, status)}</span>${options.hide_state ? secondary : ""}<div class="next">${escape(a.room || "")}</div></div>${options.hide_state ? "" : secondary}</div></div>`
-        : `<div class="top ${this._contentClass(options)}"><button class="state-icon" data-entity="${id}" data-interaction="icon" aria-label="Open shutter details">${this._contentIcon(room, room.state === "closed" ? "mdi:window-shutter" : "mdi:window-shutter-open")}</button>
+        : `<div class="top ${this._contentClass(options)}"><button class="state-icon" data-entity="${id}" data-interaction="icon" aria-label="${escape(text(this._hass,"details"))}">${this._contentIcon(room, room.state === "closed" ? "mdi:window-shutter" : "mdi:window-shutter-open")}</button>
         <div class="room-heading"><div class="identity"><button class="name" data-entity="${id}" data-interaction="card"><strong>${escape(this._name(room))}</strong></button><span class="status">${this._contentStatus(room, status)}</span></div>
         <div class="readings"><div class="temps">${reading}</div><div class="next">${escape(a.room || "")}</div></div></div></div>`;
       return `<section data-key="${id}" data-entity="${id}" class="room ${this._previewClasses(room, preview, previewRoom)}" style="--room-native-state-color:${color};--room-state-color:${this._contentColor(room, color)};${featureOrder(options)}"><div class="room-content">
         ${header}
-        ${this._nativeReady || options.features !== undefined ? this._nativeMarkup(room) : fallbackFeatures(options).some(feature => feature === "modes" || feature === "temperature" && (a.supported_features & 4)) ? `<div class="controls">${fallbackFeatures(options).includes("modes") ? `<div class="modes" role="group" aria-label="Shutter controls">${[["open_cover",1,"arrow-up","Open"],["stop_cover",8,"stop","Stop"],["close_cover",2,"arrow-down","Close"]].map(([service,feature,icon,label]) =>
-          `<button class="mode" data-action="shutter" data-entity="${id}" data-service="${service}" title="${label}" aria-label="${label}" ${disabled || !(a.supported_features & feature) ? "disabled" : ""}><ha-icon icon="mdi:${icon}"></ha-icon></button>`).join("")}</div>` : ""}
-        ${fallbackFeatures(options).includes("temperature") && a.supported_features & 4 ? `<input type="number" data-entity="${id}" data-field="position" aria-label="${escape(this._name(room))} position percent" title="Position (0% closed, 100% open)" value="${position ?? ""}" min="0" max="100" step="1" ${disabled ? "disabled" : ""}>` : ""}</div>` : ""}</div></section>`;
+        ${this._nativeReady || options.features !== undefined ? this._nativeMarkup(room) : fallbackFeatures(options).some(feature => feature === "modes" || feature === "temperature" && (a.supported_features & 4)) ? `<div class="controls">${fallbackFeatures(options).includes("modes") ? `<div class="modes" role="group" aria-label="${escape(text(this._hass,"shutters"))}">${[["open_cover",1,"arrow-up"],["stop_cover",8,"stop"],["close_cover",2,"arrow-down"]].map(([service,feature,icon]) =>
+          `<button class="mode" data-action="shutter" data-entity="${id}" data-service="${service}" title="${escape(text(this._hass,service))}" aria-label="${escape(text(this._hass,service))}" ${disabled || !(a.supported_features & feature) ? "disabled" : ""}><ha-icon icon="mdi:${icon}"></ha-icon></button>`).join("")}</div>` : ""}
+        ${fallbackFeatures(options).includes("temperature") && a.supported_features & 4 ? `<input type="number" data-entity="${id}" data-field="position" aria-label="${escape(this._name(room))} ${escape(text(this._hass,"position"))} %" title="${escape(text(this._hass,"position"))} (%)" value="${position ?? ""}" min="0" max="100" step="1" ${disabled ? "disabled" : ""}>` : ""}</div>` : ""}</div></section>`;
     }
     _deviceSchedule(state) {
       const attributes = state.attributes;
@@ -1432,7 +1438,9 @@
       if (isStoredHotWaterSwitch(state) && !Object.hasOwn(attributes, "schedule_id")) return "";
       const date = attributes.next_schedule_datetime ? new Date(attributes.next_schedule_datetime) : null;
       const time = date && Number.isFinite(date.getTime()) ? date.toLocaleString(this._hass.locale?.language || this._hass.language, {weekday:"short",hour:"2-digit",minute:"2-digit"}) : attributes.next_schedule_change;
-      return attributes.schedule_id && time ? `${text(this._hass,"next")} ${time} · ${attributes.next_schedule_state ?? ""}` : attributes.schedule_id ? attributes.schedule_name : text(this._hass,"no_schedule");
+      const nextState = this._hass.formatEntityAttributeValue?.(state,"next_schedule_state")
+        ?? attributes.next_schedule_state ?? "";
+      return attributes.schedule_id && time ? `${text(this._hass,"next")} ${time} · ${nextState}` : attributes.schedule_id ? attributes.schedule_name : text(this._hass,"no_schedule");
     }
     _formatPower(value, unit = "W") {
       const reading = String(value).trim();
@@ -1482,8 +1490,8 @@
       const color = this._nativeStateColor(state);
       const useNative = this._nativeReady || options.features !== undefined;
       const native = useNative ? this._nativeMarkup(state) : "";
-      const brightnessControl = light ? `<input type="number" data-entity="${id}" data-field="brightness" aria-label="${escape(this._name(state))} brightness percent" title="Brightness" value="${brightness ?? ""}" min="1" max="100" step="1" ${disabled}>` : "";
-      const fallbackControls = useNative ? "" : `<div class="controls">${brightnessControl}<button data-action="device" data-entity="${id}" data-service="turn_${on ? "off" : "on"}" aria-label="Turn ${escape(this._name(state))} ${on ? "off" : "on"}" title="Turn ${on ? "off" : "on"}" ${disabled}><ha-icon icon="mdi:power"></ha-icon></button></div>`;
+      const brightnessControl = light ? `<input type="number" data-entity="${id}" data-field="brightness" aria-label="${escape(this._name(state))} ${escape(text(this._hass,"brightness"))} %" title="${escape(text(this._hass,"brightness"))}" value="${brightness ?? ""}" min="1" max="100" step="1" ${disabled}>` : "";
+      const fallbackControls = useNative ? "" : `<div class="controls">${brightnessControl}<button data-action="device" data-entity="${id}" data-service="turn_${on ? "off" : "on"}" aria-label="${escape(text(this._hass,on ? "turn_off" : "turn_on"))}: ${escape(this._name(state))}" title="${escape(text(this._hass,on ? "turn_off" : "turn_on"))}" ${disabled}><ha-icon icon="mdi:power"></ha-icon></button></div>`;
       const secondary = this._secondaryMarkup(state);
       const remaining = storedHotWaterBoostRemaining(state);
       const countdown = remaining > 0 ? text(this._hass, "minutes_short", {count:Math.ceil(remaining / 60_000)}) : "";
@@ -1491,10 +1499,10 @@
       const statusMarkup = this._contentStatus(state) + boostStatus;
       const next = options.show_next_schedule === false || countdown ? "" : escape(this._deviceSchedule(state));
       const readingMarkup = options.show_temperatures === false ? "" : escape(reading);
-      const header = secondary ? `<div class="top has-secondary ${this._contentClass(options)}"><button class="state-icon" data-entity="${id}" data-interaction="icon" aria-label="Open device details">${this._contentIcon(state, icon)}</button>
+      const header = secondary ? `<div class="top has-secondary ${this._contentClass(options)}"><button class="state-icon" data-entity="${id}" data-interaction="icon" aria-label="${escape(text(this._hass,"details"))}">${this._contentIcon(state, icon)}</button>
         <div class="secondary-layout"><div class="secondary-heading-line"><button class="name" data-entity="${id}" data-interaction="card"><strong>${escape(this._name(state))}</strong></button><div class="temps">${readingMarkup}</div></div>
         <div class="secondary-primary-line"><span class="status">${statusMarkup}</span>${options.hide_state ? secondary : ""}<div class="next">${next}</div></div>${options.hide_state ? "" : secondary}</div></div>`
-        : `<div class="top ${this._contentClass(options)}"><button class="state-icon" data-entity="${id}" data-interaction="icon" aria-label="Open device details">${this._contentIcon(state, icon)}</button>
+        : `<div class="top ${this._contentClass(options)}"><button class="state-icon" data-entity="${id}" data-interaction="icon" aria-label="${escape(text(this._hass,"details"))}">${this._contentIcon(state, icon)}</button>
         <div class="room-heading"><div class="identity"><button class="name" data-entity="${id}" data-interaction="card"><strong>${escape(this._name(state))}</strong></button><span class="status">${statusMarkup}</span></div>
         <div class="readings"><div class="temps">${readingMarkup}</div><div class="next">${next}</div></div></div></div>`;
       return `<section data-key="${id}" data-entity="${id}" class="room device-${light ? "light" : hotWater ? "hot-water" : "plug"} ${on ? "powered" : ""} ${this._previewClasses(state, preview, previewRoom)}" style="--room-native-state-color:${color};--room-state-color:${this._contentColor(state, color)};${featureOrder(options)}"><div class="room-content">
@@ -1515,7 +1523,7 @@
       const nextTime = nextDate && Number.isFinite(nextDate.getTime())
         ? nextDate.toLocaleString(this._hass.locale?.language || this._hass.language, {weekday:"short",hour:"2-digit",minute:"2-digit"}) : "";
       const showSchedule = options.show_next_schedule !== false;
-      const nextDetail = showSchedule && (state.state === "Auto" || a.is_boosted) && nextTime
+      const nextDetail = showSchedule && (state.state.toLowerCase() === "auto" || a.is_boosted) && nextTime
         ? `${nextTime}${Number.isFinite(a.next_schedule_temp) ? ` · ${this._temperature(a.next_schedule_temp)}` : ""}` : "";
       const next = !showSchedule ? "" : nextDetail
         ? `${text(this._hass,"next")} ${nextDetail}` : a.schedule_name || text(this._hass,"no_schedule");
@@ -1523,10 +1531,10 @@
       const secondary = this._secondaryMarkup(state);
       const icon = !available(state) ? "mdi:alert-circle-outline" : active ? "mdi:water-boiler" : "mdi:water-boiler-off";
       const color = this._nativeStateColor(state);
-      const header = secondary ? `<div class="top has-secondary ${this._contentClass(options)}"><button class="state-icon" data-entity="${id}" data-interaction="icon" aria-label="Open hot-water details">${this._contentIcon(state, icon)}</button>
+      const header = secondary ? `<div class="top has-secondary ${this._contentClass(options)}"><button class="state-icon" data-entity="${id}" data-interaction="icon" aria-label="${escape(text(this._hass,"details"))}">${this._contentIcon(state, icon)}</button>
         <div class="secondary-layout"><div class="secondary-heading-line"><button class="name" data-entity="${id}" data-interaction="card"><strong>${escape(this._name(state))}</strong></button><div class="temps">${reading}</div></div>
         <div class="secondary-primary-line"><span class="status">${this._contentStatus(state, status)}</span>${options.hide_state ? secondary : ""}<div class="next schedule-next" title="${escape(next)}" aria-label="${escape(next)}">${nextMarkup}</div></div>${options.hide_state ? "" : secondary}</div></div>`
-        : `<div class="top aligned-header ${this._contentClass(options)}"><button class="state-icon" data-entity="${id}" data-interaction="icon" aria-label="Open hot-water details">${this._contentIcon(state, icon)}</button>
+        : `<div class="top aligned-header ${this._contentClass(options)}"><button class="state-icon" data-entity="${id}" data-interaction="icon" aria-label="${escape(text(this._hass,"details"))}">${this._contentIcon(state, icon)}</button>
         <div class="secondary-layout"><div class="secondary-heading-line"><button class="name" data-entity="${id}" data-interaction="card"><strong>${escape(this._name(state))}</strong></button><div class="temps">${reading}</div></div>
         <div class="secondary-primary-line"><span class="status">${this._contentStatus(state, status)}</span><div class="next schedule-next" title="${escape(next)}" aria-label="${escape(next)}">${nextMarkup}</div></div></div></div>`;
       return `<section data-key="${id}" data-entity="${id}" class="room device-hot-water ${active ? "powered" : ""} ${this._previewClasses(state, preview, previewRoom)}" style="--room-native-state-color:${color};--room-state-color:${this._contentColor(state, color)};${featureOrder(options)}"><div class="room-content">
@@ -1712,8 +1720,11 @@
     }
     _scheduleModeTargets(type) {
       if (type === "hot_water") return this._rooms().filter(device => deviceType(device) === type && available(device)).flatMap(device => {
-        if (isOpenThermHotWater(device)) return device.state !== "Auto" && device.attributes.operation_list?.includes("Auto")
-          ? [{device,domain:"water_heater",service:"set_operation_mode",data:{operation_mode:"Auto"}}] : [];
+        if (isOpenThermHotWater(device)) {
+          const auto = device.attributes.operation_list?.find(mode=>mode.toLowerCase()==="auto");
+          return device.state.toLowerCase() !== "auto" && auto
+            ? [{device,domain:"water_heater",service:"set_operation_mode",data:{operation_mode:auto}}] : [];
+        }
         if (isStoredHotWaterClimate(device)) return device.attributes.hvac_modes?.includes("auto")
           && (device.state !== "auto" || device.attributes.is_override || device.attributes.is_boosted)
           ? [{device,domain:"climate",service:"set_hvac_mode",data:{hvac_mode:"auto"},cancelOverride:Boolean((device.attributes.is_override || device.attributes.is_boosted) && supportsPreset(device, "cancel_overrides"))}] : [];
@@ -2063,7 +2074,7 @@
           : group.type === "shutters" ? room.state !== "closed" : room.state === "on")).length;
         const plural = new Intl.PluralRules(languageFor(this._hass)).select(total) === "one" ? "one" : "other";
         const noun = text(this._hass,`${group.type === "heating" ? "room" : group.type === "hot_water" ? "hot_water_control" : group.type === "shutters" ? "shutter" : group.type === "lights" ? "light" : "plug"}_${plural}`);
-        const state = text(this._hass, group.type === "heating" ? cooling && !heating ? "cooling" : cooling ? "heating_or_cooling" : "heating" : group.type === "shutters" ? "open" : "on").toLocaleLowerCase(languageFor(this._hass));
+        const state = text(this._hass, group.type === "heating" ? cooling && !heating ? "cooling" : cooling ? "heating_or_cooling" : "heating_action" : group.type === "shutters" ? "open" : "on").toLocaleLowerCase(languageFor(this._hass));
         const overrides = group.type === "heating" ? group.rooms.filter(isHeatingOverride) : [];
         const remaining = overrides.map(overrideMinutes).filter(Number.isFinite);
         const overrideStatus = overrides.length ? ` · ${overrides.length} ${text(this._hass,`override_${overrides.length === 1 ? "one" : "other"}`)}${remaining.length ? ` · ${text(this._hass,"next_ends",{time:formatDuration(Math.min(...remaining))})}` : ""}` : "";
@@ -2939,7 +2950,7 @@
         const heating = available(room) && room.state !== "off" && a.hvac_action === "heating";
         const cooling = available(room) && room.state !== "off" && a.hvac_action === "cooling";
         const active = heating || cooling;
-        const status = !available(room) ? text(this._hass,"unavailable") : room.state === "off" ? text(this._hass,"off") : heating ? text(this._hass,"heating") : cooling ? text(this._hass,"cooling") : text(this._hass,"idle");
+        const status = !available(room) ? text(this._hass,"unavailable") : room.state === "off" ? text(this._hass,"off") : heating ? text(this._hass,"heating_action") : cooling ? text(this._hass,"cooling") : text(this._hass,"idle");
         const disabled = this._busy || !available(room) ? "disabled" : "";
         const ranged = typeof a.target_temp_low === "number" && typeof a.target_temp_high === "number";
         const passive = ranged && a.is_passive === true;
@@ -2960,19 +2971,19 @@
         const statusMarkup = this._contentStatus(room, status + (a.is_boosted ? " · Boost" : a.is_override ? " · Override" : ""));
         const headerMarkup = passive
           ? `<div class="top aligned-header passive-header ${options.temperature_focus === "target" ? "target-focus" : ""} ${secondary ? "has-secondary" : ""} ${this._contentClass(options)}">${this._roomIconMarkup(room, icon, status)}
-          <div class="secondary-layout"><div class="secondary-heading-line"><button class="name" data-entity="${id}" data-interaction="card" title="Open room controls"><strong>${escape(this._name(room))}</strong></button><div class="temps" title="Current ${escape(unit)}" aria-label="Current ${escape(this._temperature(a.current_temperature))}">${passiveTemperatureMarkup}</div></div>
-          <div class="secondary-primary-line"><span class="status">${statusMarkup}</span><div class="passive-range" title="Lower and upper target ${escape(unit)}" aria-label="Lower target ${escape(this._temperature(a.target_temp_low))}; Upper target ${escape(this._temperature(a.target_temp_high))}">${escape(target)}</div></div>
+          <div class="secondary-layout"><div class="secondary-heading-line"><button class="name" data-entity="${id}" data-interaction="card" title="${escape(text(this._hass,"details"))}"><strong>${escape(this._name(room))}</strong></button><div class="temps" title="${escape(stateContentLabel(this._hass,room,"current_temperature"))} ${escape(unit)}" aria-label="${escape(stateContentLabel(this._hass,room,"current_temperature"))} ${escape(this._temperature(a.current_temperature))}">${passiveTemperatureMarkup}</div></div>
+          <div class="secondary-primary-line"><span class="status">${statusMarkup}</span><div class="passive-range" title="${escape(stateContentLabel(this._hass,room,"target_temp_low"))} / ${escape(stateContentLabel(this._hass,room,"target_temp_high"))} ${escape(unit)}" aria-label="${escape(stateContentLabel(this._hass,room,"target_temp_low"))} ${escape(this._temperature(a.target_temp_low))}; ${escape(stateContentLabel(this._hass,room,"target_temp_high"))} ${escape(this._temperature(a.target_temp_high))}">${escape(target)}</div></div>
           <div class="passive-schedule-line">${secondary || ""}<div class="next schedule-next" title="${escape(next)}" aria-label="${escape(next)}">${nextMarkup}</div></div></div></div>`
           : secondary ? `<div class="top has-secondary ${this._contentClass(options)}">${this._roomIconMarkup(room, icon, status)}
-          <div class="secondary-layout"><div class="secondary-heading-line"><button class="name" data-entity="${id}" data-interaction="card" title="Open room controls"><strong>${escape(this._name(room))}</strong></button><div class="temps" title="Current ${escape(unit)} → target ${escape(unit)}" aria-label="Current ${escape(this._temperature(a.current_temperature))}; Target ${escape(target)}">${temperatureMarkup}</div></div>
+          <div class="secondary-layout"><div class="secondary-heading-line"><button class="name" data-entity="${id}" data-interaction="card" title="${escape(text(this._hass,"details"))}"><strong>${escape(this._name(room))}</strong></button><div class="temps" title="${escape(stateContentLabel(this._hass,room,"current_temperature"))} → ${escape(stateContentLabel(this._hass,room,"temperature"))} ${escape(unit)}" aria-label="${escape(stateContentLabel(this._hass,room,"current_temperature"))} ${escape(this._temperature(a.current_temperature))}; ${escape(stateContentLabel(this._hass,room,"temperature"))} ${escape(target)}">${temperatureMarkup}</div></div>
           <div class="secondary-primary-line"><span class="status">${statusMarkup}</span>${options.hide_state ? secondary : ""}<div class="next schedule-next" title="${escape(next)}" aria-label="${escape(next)}">${nextMarkup}</div></div>${options.hide_state ? "" : secondary}</div></div>`
           : `<div class="top aligned-header ${this._contentClass(options)}">${this._roomIconMarkup(room, icon, status)}
-          <div class="secondary-layout"><div class="secondary-heading-line"><button class="name" data-entity="${id}" data-interaction="card" title="Open room controls"><strong>${escape(this._name(room))}</strong></button><div class="temps" title="Current ${escape(unit)} → target ${escape(unit)}" aria-label="Current ${escape(this._temperature(a.current_temperature))}; Target ${escape(target)}">${temperatureMarkup}</div></div>
+          <div class="secondary-layout"><div class="secondary-heading-line"><button class="name" data-entity="${id}" data-interaction="card" title="${escape(text(this._hass,"details"))}"><strong>${escape(this._name(room))}</strong></button><div class="temps" title="${escape(stateContentLabel(this._hass,room,"current_temperature"))} → ${escape(stateContentLabel(this._hass,room,"temperature"))} ${escape(unit)}" aria-label="${escape(stateContentLabel(this._hass,room,"current_temperature"))} ${escape(this._temperature(a.current_temperature))}; ${escape(stateContentLabel(this._hass,room,"temperature"))} ${escape(target)}">${temperatureMarkup}</div></div>
           <div class="secondary-primary-line"><span class="status">${statusMarkup}</span><div class="next schedule-next" title="${escape(next)}" aria-label="${escape(next)}">${nextMarkup}</div></div></div></div>`;
         const glow = heating ? heatingGlow(options) : "off";
         return `<section data-key="${id}" data-entity="${id}" class="room ${heating ? "heating" : cooling ? "cooling" : ""}${glow !== "off" ? " heating-glow" : ""}${glow === "high" ? " heating-glow-high" : ""} ${this._previewClasses(room, preview, highlightedPreviewRoom)}" style="--room-native-state-color:${stateColor};--room-state-color:${this._contentColor(room, stateColor)};${featureOrder(options)}"><div class="room-content">
           ${headerMarkup}
-          ${this._nativeReady || options.features !== undefined ? this._nativeMarkup(room) : fallbackFeatures(options).length ? `<div class="controls">${fallbackFeatures(options).includes("modes") ? `<div class="modes" role="group" aria-label="${escape(this._name(room))} mode">${["auto", "heat", "cool", "off"].filter(mode => a.hvac_modes?.includes(mode)).map(mode => {
+          ${this._nativeReady || options.features !== undefined ? this._nativeMarkup(room) : fallbackFeatures(options).length ? `<div class="controls">${fallbackFeatures(options).includes("modes") ? `<div class="modes" role="group" aria-label="${escape(this._name(room))} ${escape(text(this._hass,"mode"))}">${["auto", "heat", "cool", "off"].filter(mode => a.hvac_modes?.includes(mode)).map(mode => {
             const label = text(this._hass,{auto:"schedule",heat:"manual",cool:"cool",off:"off"}[mode]);
             const modeIcon = {auto:"mdi:thermostat-auto",heat:"mdi:fire",cool:"mdi:snowflake",off:"mdi:power"}[mode];
             return `<button class="mode ${mode === room.state ? "active" : ""}" data-action="mode" data-entity="${id}" data-mode="${mode}" aria-pressed="${mode === room.state}" aria-label="${label}" title="${label}" ${disabled || mode === "auto" && !scheduled ? "disabled" : ""}><ha-icon icon="${modeIcon}"></ha-icon></button>`;

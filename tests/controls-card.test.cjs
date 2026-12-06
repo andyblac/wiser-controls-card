@@ -39,6 +39,10 @@ function setup({presetFeature,hotWaterPresetFeature} = {}) {
     'climate.hot_water': {entity_id:'climate.hot_water',state:'auto',attributes:{temperature:55,hvac_modes:['auto','off']}},
   };
   const nativeText = {
+    'component.climate.entity_component._.state.heat':'Heating',
+    'component.climate.entity_component._.state.cool':'Cool',
+    'component.wiser.entity.switch.passive_mode.name':'Passive mode',
+    'ui.panel.lovelace.editor.features.types.area-controls.controls_options.cover-shutter':'Shutters',
     'ui.components.selectors.automation_behavior.trigger.options.all.label':'All',
     'ui.common.show':'Show', 'ui.common.name':'Name', 'ui.common.next':'Next', 'ui.common.state':'State', 'ui.card.climate.currently':'Current',
     'state.default.unavailable':'Unavailable',
@@ -282,7 +286,7 @@ test('render escapes names, shows temperatures and preserves a focused edit', ()
   states['climate.bedroom'].attributes.name = '<img src=x onerror=alert(1)>';
   card._render();
   assert.match(card.shadowRoot.innerHTML, /&lt;img/);
-  assert.match(card.shadowRoot.innerHTML, /Target 21°C/);
+  assert.match(card.shadowRoot.innerHTML, /Target temperature 21°C/);
   const before = card.shadowRoot.innerHTML;
   card.shadowRoot.activeElement = {};
   states['climate.bedroom'].attributes.temperature = 24;
@@ -385,6 +389,7 @@ test('temperature status editor preserves hidden legacy readings and removes the
 
 test('target controls use the manual colour and keep passive overrides independent', async () => {
   const {card,states} = setup();
+  card._hass.formatEntityAttributeName=(_state,key)=>({target_temp_low:'Température cible inférieure',target_temp_high:'Température cible supérieure',temperature:'Température cible'})[key];
   const room = states['climate.bedroom'];
   const makeControl = target => {
     const values = new Map();
@@ -418,6 +423,8 @@ test('target controls use the manual colour and keep passive overrides independe
   await card._styleTargetOverride(host,room);
   assert.equal(low.values.get('--control-number-buttons-background-opacity'),'1');
   assert.equal(high.values.size,0);
+  assert.equal(low.label,'Température cible inférieure');
+  assert.equal(high.label,'Température cible supérieure');
   high.listener();
   assert.equal(high.values.get('--control-number-buttons-background-opacity'),'1');
   room.attributes.is_override = false;
@@ -2907,7 +2914,7 @@ test('localization follows the other Wiser cards and prefers Home Assistant text
   assert.equal(localize(hass, 'cancel_overrides'), 'Cancel overrides');
   const integrationHass = {language:'de',localize:key => key === 'component.wiser.entity.switch.passive_mode.name' ? 'Passivmodus' : key};
   assert.equal(localize(integrationHass, 'passive_mode'), 'Passivmodus');
-  assert.equal(localize({language:'de',localize:key => key}, 'passive_mode'), 'Passiver Modus');
+  assert.equal(localize({language:'de',localize:key => key}, 'passive_mode'), '');
   const panelHass = {language:'fr',localize:key => ({
     'panel.home':'Accueil natif',
     'ui.dialogs.more_info_control.logbook':'Journal natif',
@@ -2916,14 +2923,14 @@ test('localization follows the other Wiser cards and prefers Home Assistant text
   assert.equal(localize(panelHass, 'panel_overview'), 'Accueil natif');
   assert.equal(localize(panelHass, 'panel_detail_activity'), 'Journal natif');
   assert.equal(localize(panelHass, 'panel_device_manufacturer'), 'Fabricant natif');
-  assert.equal(localize({language:'fr',localize:key => key}, 'panel_overview'), 'Vue d’ensemble');
-  assert.equal(localize({language:'de',localize:key => key}, 'shutters'), 'Rollläden');
+  assert.equal(localize({language:'fr',localize:key => key}, 'panel_overview'), '');
+  assert.equal(localize({language:'de',localize:key => key}, 'shutters'), '');
 });
 
-test('language files omit stable core labels while retaining compatibility fallbacks', () => {
+test('language files omit labels owned by Home Assistant', () => {
   const nativeOwned = ['all','show','name','unavailable','on','off','current','target','title','entity','features',
     'features_position','bottom','inline','state_content','icon','color','hide_state','content','interactions',
-    'heating','cooling','idle','lights','open','closed','opening','closing','next'];
+    'heating','cooling','idle','lights','open','closed','opening','closing','next','cool','shutters','passive_mode','panel_title','panel_overview','panel_devices','panel_detail_states','panel_detail_settings','panel_detail_activity'];
   for (const language of ['da','de','en-GB','en-US','es','fi','fr','hu','nb','nl','pt','sv']) {
     const translations = JSON.parse(fs.readFileSync(path.join(__dirname, `../src/localize/languages/${language}.json`), 'utf8'));
     assert.deepEqual(nativeOwned.filter(key => Object.hasOwn(translations,key)), [], language);
@@ -2956,6 +2963,10 @@ test('OpenTherm current action uses native HA translations in every language', (
     const hotWater = addHotWater(card, {current_action:'heating'});
     const nativePrefix = 'component.climate.entity_component._.state_attributes.hvac_action';
     const nativeText = {
+    'component.climate.entity_component._.state.heat':'Heating',
+    'component.climate.entity_component._.state.cool':'Cool',
+    'component.wiser.entity.switch.passive_mode.name':'Passive mode',
+    'ui.panel.lovelace.editor.features.types.area-controls.controls_options.cover-shutter':'Shutters',
       [`${nativePrefix}.name`]:`${language}:native action`,
       [`${nativePrefix}.state.idle`]:`${language}:native idle`,
       [`${nativePrefix}.state.heating`]:`${language}:native heating`,
@@ -3114,4 +3125,34 @@ test('Hot Water boost menu labels timed OpenTherm options with temperature and d
     ['water_heater','set_operation_mode',{entity_id:configured.entity_id,operation_mode:'Guests'}],
     ['water_heater','set_operation_mode',{entity_id:fallback.entity_id,operation_mode:'Boost 30 Mins'}],
   ]);
+});
+
+test('tooltips use HA labels for details and temperature range attributes',()=>{
+  const {card,states}=setup();
+  const hass=card._hass;
+  hass.localize=key=>({'ui.common.more_info':'Plus d’informations'})[key]||'';
+  hass.formatEntityAttributeName=(_state,key)=>({current_temperature:'Température actuelle',temperature:'Température cible',target_temp_low:'Température cible inférieure',target_temp_high:'Température cible supérieure'})[key]||key;
+  Object.assign(states['climate.bedroom'].attributes,{target_temp_low:18,target_temp_high:22,is_passive:true});
+  card.setConfig({entities:['climate.bedroom']});
+  card._render();
+  const html=card.shadowRoot.innerHTML;
+  assert.match(html,/title="Plus d’informations"/);
+  assert.match(html,/aria-label="Température cible inférieure 18°C; Température cible supérieure 22°C"/);
+  assert.match(html,/title="Température actuelle °C"/);
+  assert.doesNotMatch(html,/Open room controls|Lower target|Upper target|Current °C/);
+});
+
+test('OpenTherm schedule action preserves the mode token offered by either backend version',()=>{
+  for(const auto of ['auto','Auto']){
+    const {card,states}=setup();
+    const id='water_heater.wiser';
+    states[id]={entity_id:id,state:'off',attributes:{wiser_opentherm_hot_water:true,operation_list:['off',auto==='auto'?'manual':'Manual',auto]}};
+    card._entries.push({entity_id:id,platform:'wiser',config_entry_id:'hub-a'});
+    card.setConfig({device_types:['hot_water']});
+    const targets=card._scheduleModeTargets('hot_water');
+    assert.equal(targets.length,1);
+    assert.equal(targets[0].data.operation_mode,auto);
+    states[id].state=auto;
+    assert.equal(card._scheduleModeTargets('hot_water').length,0);
+  }
 });

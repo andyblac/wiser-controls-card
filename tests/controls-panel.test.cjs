@@ -1,6 +1,6 @@
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
-const {readFileSync} = require("node:fs");
+const {readFileSync, readdirSync} = require("node:fs");
 const {resolve} = require("node:path");
 const vm = require("node:vm");
 const configuredEntityIds = card => Array.from(card.config.entities,item => typeof item === "string" ? item : item.entity);
@@ -27,6 +27,10 @@ function setup() {
     panel_feature_editor_error:"Unable to load the feature editor.",
     panel_yaml_label:"YAML configuration for {hub}",panel_preview_label:"Preview for {hub}",
   };
+  Object.assign(translations,Object.fromEntries(
+    Object.entries(JSON.parse(readFileSync(resolve(__dirname,"../src/localize/languages/en-US.json"),"utf8")))
+      .filter(([key])=>key.startsWith("panel_comfort_")),
+  ),{on:"On",off:"Off",unknown:"Unknown",unavailable:"Unavailable",no_override:"No override"});
   const localize=(_hass,key,values={})=>(translations[key]||key)
     .replace(/\{(\w+)\}/g,(token,name)=>String(values[name]??token));
   class Element {
@@ -76,8 +80,40 @@ function setup() {
   const frames=[];
   const createElement=name=>{const element=name==="wiser-controls-card"?new Card():new Element();element.localName=name;return element};
   const context=vm.createContext({HTMLElement:Element,window:{WiserRoomsLocalize:{localize},loadCardHelpers:async()=>({createCardElement:config=>{const card=createElement("hui-card");card.setConfig(config);return card}}),matchMedia:()=>media,requestAnimationFrame:callback=>{frames.push(callback);return frames.length},cancelAnimationFrame(){},sessionStorage},setTimeout,clearTimeout,CustomEvent:class{constructor(type,options){Object.assign(this,{type},options)}},customElements:{get:key=>registry.get(key),define:(key,value)=>registry.set(key,value)},document:{createElement},console:{error(){}}});
+  const languages = Object.fromEntries(readdirSync(resolve(__dirname,"../src/localize/languages"))
+    .filter(file => file.endsWith(".json"))
+    .map(file => [file.slice(0,-5),JSON.parse(readFileSync(resolve(__dirname,"../src/localize/languages",file),"utf8"))]));
+  vm.runInContext(readFileSync(resolve(__dirname,"../src/localize/localize.js"),"utf8")
+    .replace("__WISER_ROOMS_TRANSLATIONS__",JSON.stringify(languages)),context);
   vm.runInContext(readFileSync(resolve(__dirname,"../src/wiser-controls-panel.js"),"utf8"),context);
   const panel=new (registry.get("wiser-controls-panel"))();
+  const nativeNames = {
+    respect_seasonal_comfort:"Respect seasonal comfort",respect_summer_comfort:"Respect summer comfort",
+    room_temperature_name:"Temperature reference room",room_with_temperature_sensor:"Temperature reference room",
+    use_average_temperature:"Use average temperature",covering_type:"Covering type",facade:"Facade",
+    seasonal_target_lift:"Seasonal target position",summer_comfort_lift:"Summer target position",
+    summer_comfort_tilt:"Summer target tilt",seasonal_derogation_utc_timestamp:"Manual override until",
+  };
+  panel._testNativeFormatters={
+    localize:key=>({
+      "ui.panel.config.devices.caption":"Devices",
+      "ui.panel.config.helpers.types.schedule":"Schedule",
+      "ui.card.alarm_control_panel.modes_label":"Modes",
+      "ui.dialogs.entity_registry.editor.device_classes.binary_sensor.power":"Power",
+      "panel.home":"Overview",
+      "ui.panel.config.tools.tabs.states.title":"States",
+      "ui.dialogs.entity_registry.settings":"Settings",
+      "ui.dialogs.more_info_control.logbook":"Activity",
+    })[key] || "",
+    formatEntityAttributeName:(_state,key)=>nativeNames[key]
+      || key.replaceAll("_"," ").replace(/\bid\b/g,"ID").replace(/^./,c=>c.toUpperCase()),
+    formatEntityAttributeValue:(_state,key,value)=>{
+      if (key==="facade") return ({E:"East",e:"East",East:"East",east:"East",NE:"North-east",ne:"North-east","South West":"South-west",south_west:"South-west",Unknown:"Unknown",unknown:"Unknown"})[value] || String(value);
+      if (key==="covering_type") return ({window:"Window",door:"Door",Window:"Window",Door:"Door",unknown:"Unknown",Unknown:"Unknown"})[value] || String(value);
+      return String(value);
+    },
+    formatEntityState:state=>({unknown:"Unknown",unavailable:"Unavailable"})[state.state] || state.state,
+  };
   panel._testWindow=context.window;
   panel._testMedia=media;
   panel._testFrames=frames;
@@ -96,6 +132,7 @@ function setup() {
 test("rooms panel creates one filtered card per hub",()=>{
   const panel=setup();
   const hass={user:{is_admin:true}};
+  Object.assign(hass,panel._testNativeFormatters);
   panel.hass=hass;
   panel.panel={config:{panel_id: "registry-panel",hubs:["Downstairs","Upstairs"],hub_ids:{Downstairs:"entry-a",Upstairs:"entry-b"},card_configs:{Upstairs:{device_columns:3}}}};
   const cards=panel.shadowRoot.querySelector("main").children;
@@ -111,7 +148,7 @@ test("rooms panel creates one filtered card per hub",()=>{
 
 test("controls panel exposes Overview and Devices views with a configurable default",async()=>{
   const panel=setup(),calls=[];
-  panel.hass={user:{is_admin:true},callWS:async message=>calls.push(message)};
+  panel.hass={...panel._testNativeFormatters,user:{is_admin:true},callWS:async message=>calls.push(message)};
   panel.panel={config:{panel_id:"registry-panel",hubs:["Home"],hub_ids:{Home:"entry-a"},card_configs:{Home:{default_view:"devices"}}}};
 
   assert.equal(panel._activeView,"devices");
@@ -140,7 +177,7 @@ test("controls panel exposes Overview and Devices views with a configurable defa
 
 test("Devices tabs render and save independent settings per device type",async()=>{
   const panel=setup(),calls=[];
-  panel.hass={user:{is_admin:true},callWS:async message=>calls.push(message)};
+  panel.hass={...panel._testNativeFormatters,user:{is_admin:true},callWS:async message=>calls.push(message)};
   panel.panel={config:{
     panel_id:"registry-panel",
     hubs:["Home"],
@@ -207,7 +244,7 @@ test("clicking a device opens registry-backed control, states, settings, identif
     "sensor.lounge_temperature":{entity_id:"sensor.lounge_temperature",state:"19",attributes:{friendly_name:"Lounge temperature"}},
     "update.kitchen_light_firmware":{entity_id:"update.kitchen_light_firmware",state:"on",attributes:{friendly_name:"Kitchen light firmware"}},
   };
-  panel.hass={
+  panel.hass={...panel._testNativeFormatters,
     user:{is_admin:true},
     states,
     entities:{
@@ -333,7 +370,7 @@ test("late startup registry data refreshes open states and settings tabs without
       {entity_id:"select.socket_mode",device_id:"device-a",config_entry_id:"entry-a",platform:"wiser",entity_category:"config"},
     ];
     let entityRegistryCalls=0;
-    panel.hass={
+    panel.hass={...panel._testNativeFormatters,
       user:{is_admin:true},states:{
         "switch.socket":primary,
         "binary_sensor.socket_controllable":{entity_id:"binary_sensor.socket_controllable",state:"on",attributes:{friendly_name:"Controllable"}},
@@ -367,7 +404,7 @@ test("late startup registry data refreshes open states and settings tabs without
 test("states and settings render when Home Assistant card helpers are unavailable",async()=>{
   const panel=setup();
   delete panel._testWindow.loadCardHelpers;
-  panel.hass={
+  panel.hass={...panel._testNativeFormatters,
     user:{is_admin:true},
     states:{
       "switch.socket":{entity_id:"switch.socket",state:"on",attributes:{friendly_name:"Socket"}},
@@ -418,7 +455,7 @@ test("climate details include the room climate, thermostat and every iTRV",async
     "sensor.itrv_signal":{entity_id:"sensor.itrv_signal",state:"Good",attributes:{zigbee_channel:20,displayed_signal_strength:"Good",product_identifier:"NHPB/ITRV/1",product_type:"iTRV",product_model:"iTRV",serial_number:"TRV1",firmware:"2.0",hub_route:"direct"}},
     "sensor.other_temperature":{entity_id:"sensor.other_temperature",state:"18",attributes:{friendly_name:"Other temperature"}},
   };
-  panel.hass={
+  panel.hass={...panel._testNativeFormatters,
     user:{is_admin:true},states,
     entities:{
       "climate.kitchen":{device_id:"room",config_entry_id:"entry-a",platform:"wiser"},
@@ -475,7 +512,7 @@ test("climate details include the room climate, thermostat and every iTRV",async
   assert.equal(statusDetail.children[0].children[1].children[5].textContent,"iTRV");
   assert.equal(statusDetail.children[0].children[2].children[0].textContent,"Schedule");
   const scheduleRows=statusDetail.children[0].children[2].children[1].children[0];
-  assert.equal(scheduleRows.children[0].children[1].textContent,"Schedule id");
+  assert.equal(scheduleRows.children[0].children[1].textContent,"Schedule ID");
   assert.equal(scheduleRows.children[0].children[2].textContent,"2");
   assert.equal(scheduleRows.children[1].children[1].textContent,"Schedule name");
   assert.equal(scheduleRows.children[1].children[2].textContent,"Kitchen");
@@ -515,7 +552,7 @@ test("climate details include the room climate, thermostat and every iTRV",async
 
 test("controls panel migrates legacy room settings before rendering",()=>{
   const panel=setup();
-  panel.hass={user:{is_admin:true}};
+  panel.hass={...panel._testNativeFormatters,user:{is_admin:true}};
   panel.panel={config:{panel_id:"registry-panel",hubs:["Home"],hub_ids:{Home:"entry-a"},card_configs:{Home:{room_columns:4,mobile_room_columns:2,room_types:["heating"]}}}};
   const config=panel._storedCardConfig("Home");
   assert.equal(config.type,"custom:wiser-controls-card");
@@ -527,7 +564,7 @@ test("controls panel migrates legacy room settings before rendering",()=>{
 
 test("controls panel ignores stale room options while preserving valid settings",()=>{
   const panel=setup();
-  panel.hass={user:{is_admin:true}};
+  panel.hass={...panel._testNativeFormatters,user:{is_admin:true}};
   panel.panel={config:{panel_id:"registry-panel",hubs:["Home"],hub_ids:{Home:"entry-a"},card_configs:{Home:{room_options:{
     "sensor.removed_battery":{color:"red"},
     "light.kitchen":{color:"green"},
@@ -540,7 +577,7 @@ test("controls panel ignores stale room options while preserving valid settings"
 
 test("controls panel ignores malformed options in saved device views",()=>{
   const panel=setup();
-  panel.hass={user:{is_admin:true}};
+  panel.hass={...panel._testNativeFormatters,user:{is_admin:true}};
   panel.panel={config:{panel_id:"registry-panel",hubs:["Home"],hub_ids:{Home:"entry-a"},card_configs:{Home:{
     device_view_configs:{lights:{device_options:null}},
   }}}};
@@ -551,7 +588,7 @@ test("controls panel ignores malformed options in saved device views",()=>{
 test("rooms panel defaults mobile layouts to one device per row",()=>{
   const panel=setup();
   panel._testMedia.matches=true;
-  panel.hass={user:{is_admin:true}};
+  panel.hass={...panel._testNativeFormatters,user:{is_admin:true}};
   panel.panel={config:{panel_id:"registry-panel",hubs:["Home"],hub_ids:{Home:"entry-a"},card_configs:{Home:{device_columns:5}}}};
   const card=panel.shadowRoot.querySelector("main").children[0];
   assert.equal(card.config.device_columns,1);
@@ -560,12 +597,12 @@ test("rooms panel defaults mobile layouts to one device per row",()=>{
 
 test("controls panel preserves mobile scroll across Home Assistant updates",()=>{
   const panel=setup();
-  panel.hass={user:{is_admin:true}};
+  panel.hass={...panel._testNativeFormatters,user:{is_admin:true}};
   panel.panel={config:{panel_id:"registry-panel",hubs:["Home"],hub_ids:{Home:"entry-a"},card_configs:{}}};
   const card=panel.shadowRoot.querySelector("main").children[0];
   Object.defineProperty(card,"hass",{set(){panel.scrollTop=0}});
   panel.scrollTop=420;
-  panel.hass={user:{is_admin:true},states:{}};
+  panel.hass={...panel._testNativeFormatters,user:{is_admin:true},states:{}};
   assert.equal(panel.scrollTop,420);
   panel.scrollTop=0;
   panel._testFrames.at(-1)();
@@ -574,7 +611,7 @@ test("controls panel preserves mobile scroll across Home Assistant updates",()=>
 
 test("rooms panel reapplies the mobile default when startup misses the media change",async()=>{
   const panel=setup();
-  panel.hass={user:{is_admin:true}};
+  panel.hass={...panel._testNativeFormatters,user:{is_admin:true}};
   panel.panel={config:{panel_id:"registry-panel",hubs:["Home"],hub_ids:{Home:"entry-a"},card_configs:{Home:{device_columns:5}}}};
   const card=panel.shadowRoot.querySelector("main").children[0];
   assert.equal(card.config.device_columns,5);
@@ -587,7 +624,7 @@ test("rooms panel reapplies the mobile default when startup misses the media cha
 
 test("rooms panel removes obsolete room_type and releases its media listener",async()=>{
   const panel=setup();
-  panel.hass={user:{is_admin:true}};
+  panel.hass={...panel._testNativeFormatters,user:{is_admin:true}};
   panel.panel={config:{panel_id:"registry-panel",hubs:["Home"],hub_ids:{Home:"entry-a"},card_configs:{Home:{room_type:"all"}}}};
   assert.equal(panel.shadowRoot.querySelector("main").children[0].config.room_type,undefined);
   await panel._openEditor();
@@ -599,7 +636,7 @@ test("rooms panel removes obsolete room_type and releases its media listener",as
 
 test("rooms panel editor saves settings through the integration",async()=>{
   const panel=setup(),calls=[];
-  panel.hass={user:{is_admin:true},callWS:async message=>calls.push(message)};
+  panel.hass={...panel._testNativeFormatters,user:{is_admin:true},callWS:async message=>calls.push(message)};
   panel.panel={config:{panel_id: "registry-panel",hubs:["Home"],hub_ids:{Home:"entry-a"},card_configs:{}}};
   await panel._openEditor();
   assert.equal(panel._editors[0].hideHubSelector,true);
@@ -621,7 +658,7 @@ test("rooms panel editor saves settings through the integration",async()=>{
 
 test("panel settings edit only the hub selected by the panel tabs",async()=>{
   const panel=setup();
-  panel.hass={user:{is_admin:true}};
+  panel.hass={...panel._testNativeFormatters,user:{is_admin:true}};
   panel.panel={config:{
     panel_id:"registry-panel",
     hubs:["Downstairs","Upstairs"],
@@ -649,7 +686,7 @@ test("panel settings edit only the hub selected by the panel tabs",async()=>{
 
 test("saving panel settings preserves the selected hub tab",async()=>{
   const panel=setup();
-  panel.hass={user:{is_admin:true},callWS:async()=>{}};
+  panel.hass={...panel._testNativeFormatters,user:{is_admin:true},callWS:async()=>{}};
   panel.panel={config:{
     panel_id:"registry-panel",
     hubs:["Downstairs","Upstairs"],
@@ -677,7 +714,7 @@ test("saving panel settings preserves the selected hub tab",async()=>{
 
 test("rooms panel uses separate desktop and mobile column counts",async()=>{
   const panel=setup();
-  panel.hass={user:{is_admin:true}};
+  panel.hass={...panel._testNativeFormatters,user:{is_admin:true}};
   panel.panel={config:{panel_id:"registry-panel",hubs:["Home"],hub_ids:{Home:"entry-a"},card_configs:{Home:{device_columns:4,mobile_device_columns:2}}}};
   const card=panel.shadowRoot.querySelector("main").children[0];
   assert.equal(card.config.device_columns,4);
@@ -711,7 +748,7 @@ test("rooms panel uses separate desktop and mobile column counts",async()=>{
 
 test("rooms panel editor switches between visual and YAML modes",async()=>{
   const panel=setup();
-  panel.hass={
+  panel.hass={...panel._testNativeFormatters,
     user:{is_admin:true},
     localize:key=>key.endsWith("show_code_editor")?"Show code editor":"Show visual editor",
   };
@@ -751,7 +788,7 @@ test("rooms panel editor switches between visual and YAML modes",async()=>{
 
 test("controls panel opens and saves feature detail editors",async()=>{
   const panel=setup();
-  panel.hass={
+  panel.hass={...panel._testNativeFormatters,
     user:{is_admin:true},
     localize:key=>key.endsWith(".back")?"Back":key.endsWith(".feature")?"Feature":"",
   };
@@ -805,4 +842,216 @@ test("controls panel opens and saves feature detail editors",async()=>{
   assert.equal(entry.featureDetail.hidden,true);
   assert.equal(entry.columns.hidden,false);
   assert.equal(entry.editor.hidden,false);
+});
+
+
+function shutterDetailFixture() {
+  const panel=setup();
+  const state=(entity_id,state,attributes={})=>({entity_id,state,attributes});
+  panel.hass={...panel._testNativeFormatters,
+    user:{is_admin:true},language:"en-GB",config:{time_zone:"Europe/London"},
+    states:{
+      "cover.living":state("cover.living","open",{friendly_name:"Living room shutter",product_type:"Shutter",lift_position:75,schedule_id:3}),
+      "switch.wrong_hub":state("switch.wrong_hub","on",{respect_seasonal_comfort:true,room_temperature_name:"Wrong hub",facade:"West"}),
+      "switch.disabled":state("switch.disabled","on",{respect_seasonal_comfort:true,room_temperature_name:"Disabled"}),
+      "switch.renamed_seasonal":state("switch.renamed_seasonal","on",{
+        respect_seasonal_comfort:false,room_with_temperature_sensor:7,room_temperature_name:"Lounge",use_average_temperature:false,
+        covering_type:"Door",facade:"East",seasonal_target_lift:0,seasonal_derogation_utc_timestamp:0,
+      }),
+      "switch.renamed_summer":state("switch.renamed_summer","off",{summer_comfort_lift:50,summer_comfort_tilt:0}),
+      "switch.other_device":state("switch.other_device","on",{respect_seasonal_comfort:true,room_temperature_name:"Other shutter"}),
+    },
+    entities:{
+      "cover.living":{platform:"wiser",config_entry_id:"entry-a",device_id:"shutter-a"},
+      "switch.wrong_hub":{platform:"wiser",config_entry_id:"entry-b",device_id:"shutter-a",translation_key:"respect_seasonal_comfort",entity_category:"config"},
+      "switch.disabled":{platform:"wiser",config_entry_id:"entry-a",device_id:"shutter-a",translation_key:"respect_seasonal_comfort",disabled_by:"user"},
+      "switch.renamed_seasonal":{platform:"wiser",config_entry_id:"entry-a",device_id:"shutter-a",translation_key:"respect_seasonal_comfort",entity_category:"config"},
+      "switch.renamed_summer":{platform:"wiser",config_entry_id:"entry-a",device_id:"shutter-a",translation_key:"respect_summer_comfort",entity_category:"config"},
+      "switch.other_device":{platform:"wiser",config_entry_id:"entry-a",device_id:"shutter-b",translation_key:"respect_seasonal_comfort",entity_category:"config"},
+    },
+    devices:{
+      "shutter-a":{area_id:"living",config_entries:["entry-a"],model:"Shutter",name:"Living room shutter"},
+      "shutter-b":{area_id:"living",config_entries:["entry-a"],model:"Shutter",name:"Other shutter"},
+    },
+    formatEntityName:state=>state.attributes.friendly_name || state.entity_id,
+    callWS:async()=>[],callService:async()=>{throw Error("Read-only details must not call services")},
+  };
+  panel.panel={config:{panel_id:"shutters-panel",hubs:["Home"],hub_ids:{Home:"entry-a"},card_configs:{Home:{default_view:"devices"}}}};
+  return panel;
+}
+
+function comfortSection(panel) {
+  const find=node=>{
+    if (node?.className === "detail-identification-section" && node.children?.[0]?.textContent === "Seasonal comfort") return node;
+    for(const child of node?.children || []) { const found=find(child);if(found)return found; }
+  };
+  return find(panel.shadowRoot.getElementById("device-detail"));
+}
+
+function comfortRows(panel) {
+  const section=comfortSection(panel);
+  return section ? Object.fromEntries(section.children[1].children.map(row=>[row.children[1].textContent,row.children[2].textContent])) : {};
+}
+
+test("shutter States reads seasonal comfort from same-device switches after entity renaming",async()=>{
+  const panel=shutterDetailFixture();
+  await panel._openDeviceDetail("cover.living");
+  await panel._selectDetailTab("states");
+  assert.deepEqual(comfortRows(panel),{
+    "Respect seasonal comfort":"true","Respect summer comfort":"false","Temperature reference room":"Lounge",
+    "Use average temperature":"false","Covering type":"Door","Facade":"East","Seasonal target position":"0 %",
+    "Summer target position":"50 %","Summer target tilt":"0 %","Manual override until":"No override",
+  });
+  const detail=panel.shadowRoot.getElementById("device-detail");
+  assert.equal(detail.children[0].className,"detail-columns three-column status");
+  assert.equal(detail.children[0].children.length,3);
+  assert.deepEqual(Array.from(panel._positionAttributeKeys({lift_position:75,seasonal_target_lift:0,summer_comfort_lift:50})),["lift_position"]);
+  await panel._selectDetailTab("settings");
+  const ids=panel._detailCards.flatMap(card=>configuredEntityIds(card));
+  assert.ok(ids.includes("switch.renamed_seasonal"));
+  assert.ok(ids.includes("switch.renamed_summer"));
+});
+
+test("shutter comfort accepts older cover attributes and omits empty sections",async()=>{
+  const panel=shutterDetailFixture();
+  for(const id of Object.keys(panel._hass.entities)) if(id.startsWith("switch."))delete panel._hass.entities[id];
+  panel._hass.states["cover.living"].attributes={respect_seasonal_comfort:false,room_with_temperature_sensor:0,covering_type:"Window",seasonal_target_lift:0};
+  await panel._openDeviceDetail("cover.living");
+  await panel._selectDetailTab("states");
+  assert.deepEqual(comfortRows(panel),{
+    "Respect seasonal comfort":"false","Temperature reference room":"Not assigned","Covering type":"Window","Seasonal target position":"0 %",
+  });
+  panel._hass.states["cover.living"].attributes={};
+  await panel._renderDeviceDetail();
+  assert.equal(comfortSection(panel),undefined);
+});
+
+test("unavailable shutter comfort switches do not expose stale attributes",async()=>{
+  const panel=shutterDetailFixture();
+  panel._hass.states["switch.renamed_seasonal"].state="unavailable";
+  await panel._openDeviceDetail("cover.living");
+  await panel._selectDetailTab("states");
+  const rows=comfortRows(panel);
+  assert.equal(rows["Respect seasonal comfort"],"Unavailable");
+  assert.equal(rows["Temperature reference room"],undefined);
+  assert.equal(rows["Facade"],undefined);
+  assert.equal(rows["Summer target position"],"50 %");
+});
+
+test("shutter comfort falls back to reported attributes without registry translation keys",async()=>{
+  const panel=shutterDetailFixture();
+  delete panel._hass.entities["switch.renamed_seasonal"].translation_key;
+  await panel._openDeviceDetail("cover.living");
+  await panel._selectDetailTab("states");
+  assert.equal(comfortRows(panel)["Temperature reference room"],"Lounge");
+});
+
+test("shutter override timestamps use HA timezone and handle inactive or invalid values",()=>{
+  const panel=shutterDetailFixture();
+  panel._hass.config.time_zone="Asia/Tokyo";
+  const timestamp=Date.UTC(2099,0,1,0,30)/1000;
+  assert.match(panel._shutterComfortOverrideUntil(timestamp),/09:30/);
+  assert.equal(panel._shutterComfortOverrideUntil(timestamp),panel._shutterComfortOverrideUntil(timestamp*1000));
+  for(const value of [false,0,"0",Date.UTC(2000,0,1)/1000]) assert.equal(panel._shutterComfortOverrideUntil(value),"No override");
+  for(const value of [true,"invalid",Infinity,NaN,-1,1e20]) assert.equal(panel._shutterComfortOverrideUntil(value),undefined);
+});
+
+test("shutter comfort refreshes from related switches without a cover state change",async()=>{
+  const panel=shutterDetailFixture();
+  await panel._openDeviceDetail("cover.living");
+  await panel._selectDetailTab("states");
+  const cover=panel._hass.states["cover.living"];
+  panel.hass={...panel._testNativeFormatters,...panel._hass,states:{...panel._hass.states,
+    "switch.renamed_seasonal":{...panel._hass.states["switch.renamed_seasonal"],state:"off",attributes:{seasonal_target_lift:40,room_temperature_name:"Kitchen"}},
+  }};
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(panel._hass.states["cover.living"],cover);
+  assert.equal(comfortRows(panel)["Respect seasonal comfort"],"false");
+  assert.equal(comfortRows(panel)["Temperature reference room"],"Kitchen");
+  assert.equal(comfortRows(panel)["Seasonal target position"],"40 %");
+});
+
+test("shutter comfort appears when its registry entry arrives after opening States",async()=>{
+  const panel=shutterDetailFixture();
+  const entities=panel._hass.entities;
+  const sources=Object.fromEntries(Object.entries(entities).filter(([id])=>id.startsWith("switch.")));
+  panel._hass.entities={"cover.living":entities["cover.living"]};
+  await panel._openDeviceDetail("cover.living");
+  await panel._selectDetailTab("states");
+  assert.equal(comfortSection(panel),undefined);
+  panel.hass={...panel._testNativeFormatters,...panel._hass,entities:{...panel._hass.entities,...sources}};
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(comfortRows(panel)["Temperature reference room"],"Lounge");
+});
+
+
+test("shutter facade directions are translated and custom facade names are retained",async()=>{
+  const panel=shutterDetailFixture();
+  await panel._openDeviceDetail("cover.living");
+  await panel._selectDetailTab("states");
+  for(const [value,expected] of [["NE","North-east"],["South West","South-west"],["Garden wall","Garden wall"],["Unknown","Unknown"]]){
+    panel._hass.states["switch.renamed_seasonal"].attributes.facade=value;
+    await panel._renderDeviceDetail();
+    assert.equal(comfortRows(panel)["Facade"],expected);
+  }
+});
+
+test("detail attributes delegate names and values to HA with their original entity",()=>{
+  const panel=setup();
+  const state={entity_id:"cover.living",state:"closed",attributes:{is_closed:true,control_source:"from_seasonal_comfort"}};
+  const calls=[];
+  panel._hass={locale:{language:"fr"},states:{[state.entity_id]:state},
+    formatEntityAttributeName:(source,key)=>{assert.equal(source,state);calls.push(["name",key]);return `HA name: ${key}`;},
+    formatEntityAttributeValue:(source,key,value)=>{assert.equal(source,state);calls.push(["value",key,value]);return `HA value: ${key}`;},
+  };
+  const rows=panel._detailAttributeRows(state.attributes,Object.keys(state.attributes));
+  assert.equal(rows[0][1],"HA name: is_closed");
+  assert.equal(rows[0][2],"HA value: is_closed");
+  assert.equal(calls.filter(call=>call[0]==="value")[0][2],true);
+});
+
+test("native entity translation resources load once per language and retry failed loads",async()=>{
+  const panel=setup();
+  const calls=[];
+  panel._hass={locale:{language:"fr"},loadBackendTranslation:async(...args)=>calls.push(args)};
+  await panel._ensureEntityTranslations();
+  await panel._ensureEntityTranslations();
+  assert.equal(calls.length,2);
+  assert.equal(calls[0][0],"entity_component");
+  assert.ok(calls[0][1].includes("binary_sensor"));
+  assert.equal(calls[1][0],"entity");
+  panel._hass.locale.language="de";
+  await panel._ensureEntityTranslations();
+  assert.equal(calls.length,4);
+  let attempts=0;
+  panel._hass={locale:{language:"nl"},loadBackendTranslation:async()=>{attempts++;throw Error("offline")}};
+  await panel._ensureEntityTranslations();
+  await panel._ensureEntityTranslations();
+  assert.equal(attempts,4);
+});
+
+test("device detail native cards use translated defaults from full registry entries",async()=>{
+  const panel=setup();let reads=0;
+  const entry={entity_id:"sensor.battery",platform:"wiser",original_name:"Battery",name:null};
+  panel._hass={language:"fr",entities:{"sensor.battery":{platform:"wiser",name:"Battery"}},
+    states:{"sensor.battery":{entity_id:"sensor.battery",state:"90",attributes:{friendly_name:"Battery",device_class:"battery"}}},
+    localize:key=>key==="component.sensor.entity_component.battery.name"?"Batterie":"",
+    callWS:async()=>{reads++;return[entry];}};
+  await panel._registryEntries();await panel._registryEntries();
+  assert.equal(reads,1);
+  assert.equal(panel._entityName(entry.entity_id),"Batterie");
+  const configs=[];panel._nativeCard=async config=>{configs.push(config);return {};};
+  await panel._detailEntityCards([[entry]]);
+  assert.equal(configs[0].entities[0].name,"Batterie");
+  entry.name="My battery";
+  assert.equal(panel._entityName(entry.entity_id),"My battery");
+});
+
+test("unknown climate readings are shown through HA instead of hidden or English sentinels",()=>{
+  const panel=setup();
+  const state={entity_id:"climate.room",state:"auto",attributes:{floor_sensor_state:null,control_output_state:null}};
+  panel._hass={states:{[state.entity_id]:state},formatEntityAttributeName:(_state,key)=>key==="floor_sensor_state"?"État du capteur de sol":"Sortie de commande",formatEntityAttributeValue:()=>"Inconnu"};
+  const rows=panel._detailAttributeRows(state.attributes,Object.keys(state.attributes));
+  assert.equal(rows.length,2);
+  assert.ok(rows.every(row=>row[2]==="Inconnu"));
 });

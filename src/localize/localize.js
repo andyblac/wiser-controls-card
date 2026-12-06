@@ -3,12 +3,23 @@
   const languages = __WISER_ROOMS_TRANSLATIONS__;
 
   // Home Assistant owns generic UI and entity-state wording. Local files only
-  // provide a fallback and translations for Wiser-specific concepts.
+  // provide translations for Wiser-specific concepts.
   const nativeKeys = {
+    room_type:"ui.components.selectors.selector.types.area",
+    mode:"ui.card.climate.mode",
+    details:"ui.common.more_info",
+    position:"component.cover.entity_component._.state_attributes.current_position.name",
+    brightness:"component.light.entity_component._.state_attributes.brightness.name",
+    open_cover:"ui.card.cover.open_cover",
+    close_cover:"ui.card.cover.close_cover",
+    stop_cover:"ui.card.cover.stop_cover",
+    turn_on:"ui.card.common.turn_on",
+    turn_off:"ui.card.common.turn_off",
     all:"ui.components.selectors.automation_behavior.trigger.options.all.label",
     show:"ui.common.show",
     name:"ui.common.name",
     unavailable:"state.default.unavailable",
+    unknown:"state.default.unknown",
     on:"component.switch.entity_component._.state.on",
     off:"component.switch.entity_component._.state.off",
     current:"ui.card.climate.currently",
@@ -25,7 +36,8 @@
     hide_state:"ui.panel.lovelace.editor.card.tile.hide_state",
     content:"ui.panel.lovelace.editor.card.generic.content",
     interactions:"ui.panel.lovelace.editor.card.generic.interactions",
-    heating:"component.climate.entity_component._.state_attributes.hvac_action.state.heating",
+    heating:"component.climate.entity_component._.state.heat",
+    heating_action:"component.climate.entity_component._.state_attributes.hvac_action.state.heating",
     cooling:"component.climate.entity_component._.state_attributes.hvac_action.state.cooling",
     cool:"component.climate.entity_component._.state.cool",
     idle:"component.climate.entity_component._.state_attributes.hvac_action.state.idle",
@@ -43,7 +55,8 @@
     panel_overview:"panel.home",
     panel_devices:"ui.panel.config.devices.caption",
     panel_detail_control:"ui.dialogs.entity_registry.control",
-    panel_detail_heating:"component.climate.entity_component._.state_attributes.hvac_action.state.heating",
+    panel_detail_heating:"component.climate.entity_component._.state.heat",
+    heating_action:"component.climate.entity_component._.state_attributes.hvac_action.state.heating",
     panel_detail_light:"ui.panel.lovelace.editor.card.light.name",
     panel_detail_shutter:"ui.dialogs.entity_registry.editor.device_classes.cover.shutter",
     panel_detail_states:"ui.panel.config.tools.tabs.states.title",
@@ -81,13 +94,87 @@
     const native = nativeKey && hass?.localize?.(nativeKey);
     const language = languageFor(hass);
     const fallback = languages[language]?.[key] || languages["en-US"]?.[key] || key;
-    const hasFallback = Object.hasOwn(languages[language] || {}, key)
-      || Object.hasOwn(languages["en-US"] || {}, key);
     const value = nativeKey
-      ? native && native !== nativeKey ? native : hasFallback ? fallback : ""
+      ? native && native !== nativeKey ? native : ""
       : fallback;
     return value.replace(/\{(\w+)\}/g, (token, name) => String(values[name] ?? token));
   };
 
-  window.WiserRoomsLocalize = {languageFor, localize};
+  const nativeText = (hass, key) => {
+    const value = hass?.localize?.(key);
+    return value && value !== key ? value : "";
+  };
+
+  const entityLabel = (hass, state, entry) => {
+    // Only full registry entries distinguish shared defaults from custom names.
+    if (!state || !entry || !Object.hasOwn(entry,"original_name")) return undefined;
+    if (entry.name) return entry.name;
+    if (entry.platform !== "wiser") return undefined;
+    const domain = state.entity_id.split(".")[0];
+    const key = entry.translation_key
+      ? `component.wiser.entity.${domain}.${entry.translation_key}.name`
+      : ["sensor","binary_sensor"].includes(domain) && state.attributes?.device_class
+        ? `component.${domain}.entity_component.${state.attributes.device_class}.name` : undefined;
+    const label = key && nativeText(hass,key);
+    return label && !/\{[^}]+\}/.test(label) ? label : undefined;
+  };
+
+  const nativeAttribute = key => ({current_lift:"current_position",current_tilt:"current_tilt_position"})[key] || key;
+
+  const attributeLabel = (hass, key, state) => {
+    if (key === "current_state" && state) return nativeText(hass,"ui.common.state") || key;
+    key = nativeAttribute(key);
+    const fallback = key.replaceAll("_", " ").replace(/^./, character => character.toUpperCase());
+    const native = state && hass?.formatEntityAttributeName?.(state, key);
+    if (native && native !== fallback) return native;
+    if (["respect_summer_comfort","respect_seasonal_comfort"].includes(key)) {
+      const label = nativeText(hass,`component.wiser.entity.switch.${key}.name`);
+      if (label) return label;
+    }
+    return native || fallback;
+  };
+
+  const attributeValue = (hass, value, key = "", state) => {
+    // The original entity supplies the registry translation key and device class.
+    // Pass the value explicitly for attributes merged from related entities.
+    if (state && ["unknown", "unavailable"].includes(state.state)) {
+      return hass?.formatEntityState?.(state)
+        || hass?.localize?.(`state.default.${state.state}`) || state.state;
+    }
+    if (key === "next_day_change" && typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      // This is a calendar day, not a timestamp: never shift it by the user's timezone.
+      const date = new Date(`${value}T12:00:00Z`);
+      if (!Number.isNaN(date.getTime())) {
+        return new Intl.DateTimeFormat(
+          (hass?.locale?.language || hass?.language || languageFor(hass)).replaceAll("_", "-"),
+          {weekday:"long", timeZone:"UTC"},
+        ).format(date);
+      }
+    }
+    if (typeof value === "boolean") {
+      const native = nativeText(hass,`component.binary_sensor.entity_component._.state.${value ? "on" : "off"}`);
+      if (native) return native;
+    }
+    if (["covering_type","facade"].includes(key) && typeof value === "string"
+      && ["unknown","unavailable"].includes(value.toLowerCase())) {
+      const native = nativeText(hass,`state.default.${value.toLowerCase()}`);
+      if (native) return native;
+    }
+    if (key === "covering_type" && typeof value === "string") {
+      const native = nativeText(hass,`component.cover.entity_component.${value.toLowerCase()}.name`);
+      if (native) return native;
+    }
+    if (key === "facade" && typeof value === "string") {
+      const direction = value.toLowerCase().replaceAll(/[ _-]/g, "");
+      const cardinal = {north:"n",northeast:"ne",east:"e",southeast:"se",south:"s",southwest:"sw",west:"w",northwest:"nw"}[direction] || direction;
+      const native = nativeText(hass,`ui.card.weather.cardinal_direction.${cardinal}`);
+      if (native) return native;
+    }
+    if (key === "current_state" && state) return hass?.formatEntityState?.(state) || state.state;
+    key = nativeAttribute(key);
+    return state && hass?.formatEntityAttributeValue?.(state, key, value)
+      || (value == null ? hass?.localize?.("state.default.unknown") : String(value));
+  };
+
+  window.WiserRoomsLocalize = {languageFor, localize, attributeLabel, attributeValue, entityLabel};
 })();

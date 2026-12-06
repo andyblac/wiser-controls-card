@@ -1,0 +1,98 @@
+const {test} = require("node:test");
+const assert = require("node:assert/strict");
+const {readFileSync,readdirSync} = require("node:fs");
+const {resolve} = require("node:path");
+const vm = require("node:vm");
+const directory = resolve(__dirname,"../src/localize/languages");
+const languages = Object.fromEntries(readdirSync(directory).map(file => [file.slice(0,-5),JSON.parse(readFileSync(resolve(directory,file),"utf8"))]));
+const context = vm.createContext({window:{}});
+vm.runInContext(readFileSync(resolve(__dirname,"../src/localize/localize.js"),"utf8").replace("__WISER_ROOMS_TRANSLATIONS__",JSON.stringify(languages)),context);
+const {attributeLabel,attributeValue} = context.window.WiserRoomsLocalize;
+
+test("panels delegate attribute labels and values to HA including explicit merged values", () => {
+  const state={entity_id:"cover.living",state:"closed",attributes:{is_closed:true}};
+  const calls=[];
+  const hass={
+    formatEntityAttributeName:(source,key)=>{calls.push([source,key]);return "Native HA label";},
+    formatEntityAttributeValue:(source,key,value)=>{calls.push([source,key,value]);return "Native HA value";},
+  };
+  assert.equal(attributeLabel(hass,"is_closed",state),"Native HA label");
+  assert.equal(attributeValue(hass,false,"is_closed",state),"Native HA value");
+  assert.equal(calls[0][0],state);
+  assert.equal(calls[1][0],state);
+  assert.equal(calls[1][2],false);
+});
+
+test("panel catalogues contain no duplicated entity attribute translations", () => {
+  for (const [language,catalogue] of Object.entries(languages)) {
+    for (const key of Object.keys(catalogue)) {
+      assert.ok(!key.startsWith("attribute_") && !key.startsWith("value_"),`${language}: ${key}`);
+      if (key.startsWith("panel_comfort_")) {
+        assert.ok(["panel_comfort_unassigned","panel_comfort_room_id"].includes(key),`${language}: ${key}`);
+      }
+    }
+  }
+});
+
+test("unavailable sources use native HA entity state formatting", () => {
+  const state={entity_id:"switch.comfort",state:"unavailable",attributes:{}};
+  const hass={formatEntityState:source=>{assert.equal(source,state);return "Native unavailable";},
+    formatEntityAttributeValue:()=>{throw Error("Unavailable source must not expose stale values");}};
+  assert.equal(attributeValue(hass,true,"respect_seasonal_comfort",state),"Native unavailable");
+});
+
+test("without HA formatters the panel preserves data instead of guessing translated enums", () => {
+  const state={entity_id:"cover.living",state:"closed",attributes:{}};
+  assert.equal(attributeValue({},"from_seasonal_comfort","control_source",state),"from_seasonal_comfort");
+  assert.equal(attributeValue({},"Normal","schedule_name",state),"Normal");
+});
+
+test("API mirror positions and state use actual native HA translation definitions",()=>{
+  const state={entity_id:"cover.living",state:"closed",attributes:{current_position:0}};
+  const calls=[];
+  const hass={localize:key=>key==="ui.common.state"?"Native state label":"",
+    formatEntityState:source=>{assert.equal(source,state);return "Native closed";},
+    formatEntityAttributeName:(source,key)=>{assert.equal(source,state);calls.push(key);return "Native position";},
+    formatEntityAttributeValue:(source,key,value)=>{assert.equal(source,state);calls.push(key);return `Native ${value}`;}};
+  assert.equal(attributeLabel(hass,"current_state",state),"Native state label");
+  assert.equal(attributeValue(hass,"Closed","current_state",state),"Native closed");
+  assert.equal(attributeLabel(hass,"current_lift",state),"Native position");
+  assert.equal(attributeValue(hass,0,"current_lift",state),"Native 0");
+  assert.deepEqual(calls,["current_position","current_position"]);
+});
+
+
+test("HA-owned UI keys never have duplicate catalogue entries", () => {
+  const source = readFileSync(resolve(__dirname,"../src/localize/localize.js"),"utf8");
+  const block = source.split("const nativeKeys = {")[1].split("\n  };")[0];
+  const nativeKeys = [...block.matchAll(/^\s*(\w+):/gm)].map(match=>match[1]);
+  for (const [language,catalogue] of Object.entries(languages)) {
+    assert.deepEqual(nativeKeys.filter(key=>Object.hasOwn(catalogue,key)),[],language);
+  }
+});
+
+test("default names reuse HA catalogues while explicit names and unsupported placeholders are preserved",()=>{
+  const {entityLabel}=context.window.WiserRoomsLocalize;
+  const state={entity_id:"sensor.battery",state:"90",attributes:{device_class:"battery"}};
+  const entry={entity_id:state.entity_id,platform:"wiser",original_name:"Battery",name:null};
+  const hass={localize:key=>({"component.sensor.entity_component.battery.name":"Batterie","component.wiser.entity.sensor.heating_demand.name":"Demande de chauffage","component.wiser.entity.sensor.heating_demand_channel.name":"Demande de chauffage du canal {channel}"})[key]||""};
+  assert.equal(entityLabel(hass,state,entry),"Batterie");
+  assert.equal(entityLabel(hass,state,{...entry,translation_key:"heating_demand"}),"Demande de chauffage");
+  assert.equal(entityLabel(hass,state,{...entry,name:"My battery"}),"My battery");
+  assert.equal(entityLabel(hass,state,{...entry,translation_key:"heating_demand_channel"}),undefined);
+  assert.equal(entityLabel(hass,state,{...entry,platform:"other"}),undefined);
+  assert.equal(entityLabel(hass,state,{platform:"wiser",name:"Battery"}),undefined);
+});
+
+
+test("next-change day displays a localized weekday while other dates retain HA formatting",()=>{
+  const state={entity_id:"climate.lounge",state:"heat",attributes:{}};
+  const hass={locale:{language:"fr",time_zone:"Pacific/Honolulu"},
+    formatEntityAttributeValue:()=>"HA formatted date"};
+  assert.equal(attributeValue(hass,"2026-12-06","next_day_change",state),"dimanche");
+  assert.equal(attributeValue({...hass,locale:{language:"en-GB",time_zone:"Pacific/Kiritimati"}},"2026-12-06","next_day_change",state),"Sunday");
+  assert.equal(attributeValue(hass,"2026-12-07","next_day_change",state),"lundi");
+  assert.equal(attributeValue(hass,"2026-12-06T18:00:00","next_schedule_datetime",state),"HA formatted date");
+  assert.equal(attributeValue(hass,null,"next_day_change",state),"HA formatted date");
+  assert.equal(attributeValue(hass,"invalid","next_day_change",state),"HA formatted date");
+});
