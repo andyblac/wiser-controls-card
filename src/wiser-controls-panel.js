@@ -29,6 +29,7 @@ const WISER_DEVICE_IMAGES = Object.freeze({
   PowerTagE:"__WISER_DEVICE_IMAGE_POWERTAGE__",
   ButtonPanel:"__WISER_DEVICE_IMAGE_BUTTONPANEL__",
   BoilerInterface:"__WISER_DEVICE_IMAGE_BOILERINTERFACE__",
+  EVSE:"__WISER_DEVICE_IMAGE_EVSE__",
 });
 const WISER_DEVICE_IMAGE_MATCHERS = [
   ["RoomStat",/roomstat|roomthermostat/],
@@ -48,6 +49,7 @@ const WISER_DEVICE_IMAGE_MATCHERS = [
   ["PowerTagE",/powertage|powertag/],
   ["ButtonPanel",/buttonpanel/],
   ["BoilerInterface",/boilerinterface/],
+  ["EVSE",/evse|evsckt|schneidercharge|evh5/],
   ["Controller",/controller|heathub|cctfr6311g2|wt714r1s0902/],
 ];
 const activePanelHubs = new Map();

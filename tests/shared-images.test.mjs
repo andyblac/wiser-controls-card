@@ -21,7 +21,7 @@ test("production build references shared artwork without embedding PNGs", () => 
       assert.doesNotMatch(bundle, /data:image\/png;base64,/);
       assert.doesNotMatch(bundle, /__WISER_DEVICE_IMAGE_/);
       const images = new Set(bundle.match(/\/wiser\/images\/devices\/[a-z0-9-]+\.png/g));
-      assert.equal(images.size, 18);
+      assert.equal(images.size, 19);
     }
   } finally {
     rmSync(directory, {recursive:true, force:true});

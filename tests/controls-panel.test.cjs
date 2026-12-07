@@ -300,12 +300,15 @@ test("clicking a device opens registry-backed control, states, settings, identif
     Shutter:"SHUTTER",SmokeAlarmDevice:"SMOKEALARMDEVICE",
     WaterLeakageSensor:"WATERLEAKAGESENSOR",MotionLightSensor:"MOTIONLIGHTSENSOR",
     WindowDoorSensor:"WINDOWDOORSENSOR",CFMT:"CFMT",PowerTagE:"POWERTAGE",
-    ButtonPanel:"BUTTONPANEL",BoilerInterface:"BOILERINTERFACE",
+    ButtonPanel:"BUTTONPANEL",BoilerInterface:"BOILERINTERFACE",EVSE:"EVSE",
   };
   for (const [model,token] of Object.entries(imageModels)) {
     assert.equal(panel._detailProductImage({attributes:{}},{model}),`__WISER_DEVICE_IMAGE_${token}__`);
   }
   assert.equal(panel._detailProductImage({attributes:{}},{model:"Smart Plug"}),"__WISER_DEVICE_IMAGE_SMARTPLUG__");
+  for (const model of ["Schneider Charge", "EVSCKT/OUTLET/1", "EVH5A22N2S"]) {
+    assert.equal(panel._detailProductImage({attributes:{}},{model}),"__WISER_DEVICE_IMAGE_EVSE__");
+  }
   assert.equal(panel._detailProductImage({attributes:{}},{model:"CCTFR6311G2"}),"__WISER_DEVICE_IMAGE_CONTROLLER__");
 
   await panel._selectDetailTab("states");
