@@ -98,3 +98,31 @@ test("next-change day displays a localized weekday while other dates retain HA f
   assert.equal(attributeValue(hass,null,"next_day_change",state),"HA formatted date");
   assert.equal(attributeValue(hass,"invalid","next_day_change",state),"HA formatted date");
 });
+
+
+test("dynamic HA entity names never format without their required placeholders", () => {
+  const entityName = context.window.WiserRoomsLocalize.entityLabel;
+  for (const [domain, key, template, original] of [
+    ["sensor", "heating_demand_channel", "Demande de chauffage canal {channel}", "Heating demand channel 4"],
+    ["button", "moment", "Moment : {name}", "Moment: Evening"],
+    ["switch", "sensor_interacts_with_room_climate", "{sensor} interagit avec le climat", "Sensor interacts with room climate"],
+  ]) {
+    const translationKey = `component.wiser.entity.${domain}.${key}.name`;
+    const entity = {entity_id:`${domain}.example`, state:"off", attributes:{}};
+    const entry = {platform:"wiser", translation_key:key, original_name:original, name:null};
+    let calls = 0;
+    const hass = {localize: (requested, values) => {
+      if (requested !== translationKey) return "";
+      calls++;
+      return template.replace(/\{(\w+)\}/g, (_, placeholder) => {
+        assert.ok(values && Object.hasOwn(values, placeholder), `Missing ${placeholder} for ${key}`);
+        return values[placeholder];
+      });
+    }};
+    assert.equal(entityName(hass, entity, entry), undefined);
+    assert.equal(calls, 1);
+    entry.name = "My custom name";
+    assert.equal(entityName(hass, entity, entry), "My custom name");
+    assert.equal(calls, 1);
+  }
+});

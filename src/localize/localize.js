@@ -105,8 +105,8 @@
     return value.replace(/\{(\w+)\}/g, (token, name) => String(values[name] ?? token));
   };
 
-  const nativeText = (hass, key) => {
-    const value = hass?.localize?.(key);
+  const nativeText = (hass, key, values) => {
+    const value = hass?.localize?.(key, values);
     return value && value !== key ? value : "";
   };
 
@@ -117,7 +117,12 @@
     if (entry.platform !== "wiser") return undefined;
     const domain = state.entity_id.split(".")[0];
     const key = entry.translation_key && `component.wiser.entity.${domain}.${entry.translation_key}.name`;
-    const ownLabel = key && nativeText(hass,key);
+    // Registry entries omit the values used by dynamic entity names. Preserve
+    // their tokens during HA formatting, then use the backend name below.
+    // Checking afterwards alone is too late: HA logs MISSING_VALUE first.
+    const ownLabel = key && nativeText(hass, key, {
+      channel:"{channel}", name:"{name}", sensor:"{sensor}",
+    });
     if (ownLabel) return !/\{[^}]+\}/.test(ownLabel) ? ownLabel : undefined;
     // An attribute-only translation key must still retain the native class name.
     const label = ["sensor","binary_sensor"].includes(domain) && state.attributes?.device_class
