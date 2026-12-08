@@ -91,3 +91,16 @@ error.
 [MIT](LICENSE)
 
 Device artwork requires a Wiser integration release containing the shared image catalogue (issue #841). Under **UI options**, **Pre-cache resource images** is disabled by default, so artwork loads only when needed. Enable it on an active Wiser hub to download shared artwork in advance, then reload the browser. Cards use identical image URLs so the browser can reuse cached downloads.
+
+## Build commands
+
+Run from this repository with Node dependencies already installed:
+
+```sh
+node scripts/build.mjs --dev
+node scripts/build.mjs --release
+```
+
+These commands are shared by all Wiser cards and panels. The dev command advances
+the development version; the release command prepares its final release version.
+The existing `npm run build:dev` and `npm run build:release` aliases also work.

@@ -1,6 +1,7 @@
 /* Wiser controls dashboard card. Bundled with the integration. */
 (() => {
   const CARD_VERSION = "__WISER_CARD_VERSION__";
+  console.info(`%c WISER-CONTROLS-CARD %c ${CARD_VERSION} `, "color:#000;background:#3dcd58;font-weight:bold;padding:2px 6px;border-radius:4px 0 0 4px;", "color:#3dcd58;background:#000;font-weight:bold;padding:2px 6px;border-radius:0 4px 4px 0;");
   const {localize:text, languageFor} = window.WiserRoomsLocalize;
   const DEVICE_TYPES = ["heating", "hot_water", "shutters", "lights", "plugs"];
   const FEATURES = ["modes", "temperature", "advance"];
