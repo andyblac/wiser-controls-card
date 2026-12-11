@@ -1,6 +1,6 @@
 {
   "name": "wiser-controls-card",
-  "version": "1.0.6-beta.1-dev.24",
+  "version": "1.0.6-beta.1",
   "private": true,
   "description": "Wiser device controls for Home Assistant",
   "license": "MIT",

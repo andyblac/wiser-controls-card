@@ -25,7 +25,7 @@ const deviceImages = {
   PowerTagE:"/wiser/images/devices/powertag-07b451795175.png",
   ButtonPanel:"/wiser/images/devices/button-abf82a54f634.png",
   BoilerInterface:"/wiser/images/devices/boiler-258054e2342d.png",
-  EVSE:"/wiser/images/devices/evse-d0e11033b305.png",
+  EVSE:"/wiser/images/devices/evse-41d09e76a4be.png",
 };
 const localizeSource = readFileSync(new URL("src/localize/localize.js", root), "utf8");
 const translations = Object.fromEntries([
