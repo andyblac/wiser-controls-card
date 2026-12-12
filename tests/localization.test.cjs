@@ -9,6 +9,17 @@ const context = vm.createContext({window:{}});
 vm.runInContext(readFileSync(resolve(__dirname,"../src/localize/localize.js"),"utf8").replace("__WISER_ROOMS_TRANSLATIONS__",JSON.stringify(languages)),context);
 const {attributeLabel,attributeValue} = context.window.WiserRoomsLocalize;
 
+test("Overview and Devices subtitles resolve in every supported language", () => {
+  const {localize} = context.window.WiserRoomsLocalize;
+  for (const language of Object.keys(languages)) {
+    for (const key of ["panel_overview_subtitle", "panel_devices_subtitle"]) {
+      const text = localize({language}, key);
+      assert.ok(text && text !== key, `${language}: ${key}`);
+    }
+  }
+  assert.equal(localize({language:"en-GB"}, "panel_overview_subtitle"), "Control your Wiser system at a glance.");
+});
+
 test("panels delegate attribute labels and values to HA including explicit merged values", () => {
   const state={entity_id:"cover.living",state:"closed",attributes:{is_closed:true}};
   const calls=[];

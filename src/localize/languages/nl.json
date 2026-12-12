@@ -80,6 +80,8 @@
   "panel_device_types": "Apparaattypen",
   "panel_device_details": "Apparaatgegevens",
   "panel_back_to_devices": "Terug naar apparaten",
+  "panel_overview_subtitle": "Bedien je Wiser-systeem in één oogopslag.",
+  "panel_devices_subtitle": "Bedien en bekijk je Wiser-apparaten.",
   "panel_detail_hot_water": "Heet water",
   "panel_detail_appliance": "Toestel",
   "panel_detail_identification": "Identificatie",

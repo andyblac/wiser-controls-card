@@ -80,6 +80,8 @@
   "panel_device_types": "Device types",
   "panel_device_details": "Device details",
   "panel_back_to_devices": "Back to devices",
+  "panel_overview_subtitle": "Control your Wiser system at a glance.",
+  "panel_devices_subtitle": "Control and inspect your Wiser devices.",
   "panel_detail_hot_water": "Hot water",
   "panel_detail_appliance": "Appliance",
   "panel_detail_identification": "Identification",

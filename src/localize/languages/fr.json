@@ -80,6 +80,8 @@
   "panel_device_types": "Types d’appareils",
   "panel_device_details": "Détails de l’appareil",
   "panel_back_to_devices": "Retour aux appareils",
+  "panel_overview_subtitle": "Contrôlez votre système Wiser en un coup d’œil.",
+  "panel_devices_subtitle": "Contrôlez et consultez vos appareils Wiser.",
   "panel_detail_hot_water": "Eau chaude",
   "panel_detail_appliance": "Appareil",
   "panel_detail_identification": "Identification",

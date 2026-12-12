@@ -80,6 +80,8 @@
   "panel_device_types": "Enhedstyper",
   "panel_device_details": "Enhedsdetaljer",
   "panel_back_to_devices": "Tilbage til enheder",
+  "panel_overview_subtitle": "Styr dit Wiser-system med et enkelt overblik.",
+  "panel_devices_subtitle": "Styr og gennemse dine Wiser-enheder.",
   "panel_detail_hot_water": "Varmt vand",
   "panel_detail_appliance": "Apparat",
   "panel_detail_identification": "Identifikation",
