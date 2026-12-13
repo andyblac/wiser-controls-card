@@ -3297,15 +3297,21 @@ test('stable active boost statuses use native HA labels and localized duration u
   const start=source.indexOf('  const augmentBoostPresetOptions =');
   const end=source.indexOf('  const styleBoostPresetIcons =',start);
   const exports={};
-  new Function('exports','boostPresetState','boostMinutesRemaining','boostPresetWidthMode','isControlsCardPresetFeature',source.slice(start,end)+'exports.format=augmentBoostPresetOptions;')(exports,feature=>feature._stateObj,()=>42,()=> 'full',()=> true);
+  const durationStart=source.indexOf('  const formatDuration =');
+  const durationEnd=source.indexOf('  const boostMinutesRemaining =',durationStart);
+  const duration=new Function('languageFor',source.slice(durationStart,durationEnd)+'return formatDuration;')(hass=>hass.locale.language);
+  new Function('exports','boostPresetState','boostMinutesRemaining','boostPresetWidthMode','isControlsCardPresetFeature','formatDuration',source.slice(start,end)+'exports.format=augmentBoostPresetOptions;')(exports,feature=>feature._stateObj,()=>42,()=> 'full',()=> true,duration);
   for(const language of ['da','de','en-GB','en-US','es','fi','fr','hu','nb','nl','pt','sv']){
     const state={attributes:{preset_mode:'boost'}};
     const feature={_stateObj:state,_config:{style:'dropdown'},_hass:{locale:{language},formatEntityAttributeValue:(source,key,value)=>{
       assert.equal(source,state);assert.equal(key,'preset_mode');assert.equal(value,'boost');return `${language}: native boost`;
+    },formatEntityState:source=>{
+      assert.equal(source.attributes.device_class,'duration');assert.equal(source.attributes.unit_of_measurement,'min');
+      assert.equal(source.state,'42');return `${language}: native duration`;
     }}};
     const options=exports.format(feature,[{value:'boost_30m',label:'Existing action'}]);
     assert.equal(options[0].value,'boost');
-    assert.equal(options[0].label,`${language}: native boost · ${new Intl.NumberFormat(language,{style:'unit',unit:'minute',unitDisplay:'short',maximumFractionDigits:0}).format(42)}`);
+    assert.equal(options[0].label,`${language}: native boost · ${language}: native duration`);
     assert.equal(options[1].value,'boost_30m');
   }
 });
@@ -3383,4 +3389,62 @@ test('secondary override end status also uses native duration formatting',()=>{
   card._syncNativeFeatures();
   assert.ok(display.stateObj.attributes.override_end_time.includes('native remaining duration'));
   assert.equal(room.attributes.boost_time_remaining,90);
+});
+
+test('discovery retry and boost summary countdowns use native HA text in every language',()=>{
+  for(const language of ['da','de','en-GB','en-US','es','fi','fr','hu','nb','nl','pt','sv']){
+    const {card,states}=setup();
+    const native=card._hass.localize;
+    card._hass.locale={language};
+    card._hass.localize=key=>key==='ui.panel.app.retry'?`${language}: native retry`:native(key);
+    card._hass.formatEntityState=source=>{
+      if(source.attributes.device_class!=='duration')return source.state;
+      assert.equal(source.attributes.unit_of_measurement,'min');
+      return `${language}: native duration ${source.state}`;
+    };
+    Object.assign(states['climate.bedroom'].attributes,{is_boosted:true,boost_time_remaining:90});
+    card.setConfig({entities:['climate.bedroom']});
+    card._error='English diagnostic';card._discoveryFailed=true;card._render();
+    assert.ok(card.shadowRoot.innerHTML.includes(`>${language}: native retry</ha-button>`));
+    assert.ok(card.shadowRoot.innerHTML.includes(`<small>${language}: native duration 90</small>`));
+    const water=addStoredHotWaterSwitch(card,{is_boosted:true,boost_end:new Date(Date.now()+90*60000).toISOString()});
+    card.setConfig({entities:[water.entity_id],device_types:['hot_water']});
+    assert.ok(card._renderPoweredDevice(water).includes(`${language}: native duration 90`));
+    assert.ok(card.shadowRoot.innerHTML.includes(`<small>${language}: native duration 90</small>`));
+  }
+});
+
+test('climate and OpenTherm icon boost countdowns use native duration formatting in every language',async()=>{
+  for(const language of ['da','de','en-GB','en-US','es','fi','fr','hu','nb','nl','pt','sv']){
+    for(const hotWater of [false,true]){
+      class Feature {
+        _getOptions(){return [{value:'boost',label:'Boost'}];}
+        _availableModes(){return ['Shower'];}
+        _presetIcon(){return 'mdi:shower';}
+        _render(){}
+        requestUpdate(){}
+      }
+      const {card,states,context}=setup(hotWater?{hotWaterPresetFeature:Feature}:{presetFeature:Feature});
+      card._hass.locale={language};
+      card._hass.formatEntityState=(source,value)=>{
+        if(source.attributes.device_class!=='duration')return value??source.state;
+        assert.equal(source.attributes.unit_of_measurement,'min');
+        return `${language}: duration ${source.state}`;
+      };
+      const state=hotWater?addHotWater(card,{is_boosted:true,boost_time_remaining:18,operation_list:['Auto','Shower'],opentherm_presets:[{name:'Shower',duration_minutes:30}]}):states['climate.bedroom'];
+      Object.assign(state.attributes,{is_boosted:true,boost_time_remaining:18});
+      await new Promise(resolve=>setImmediate(resolve));
+      const feature=new Feature();
+      const {control,properties}=presetSelectFixture(context);
+      feature.style={};feature._hass=card._hass;
+      feature._wiserIconControl=control;feature.shadowRoot={querySelector:()=>control};
+      feature.getRootNode=()=>({host:{localName:'wiser-controls-card',_hass:card._hass,getBoundingClientRect:()=>({width:300})}});
+      feature._stateObj=state;feature._config={style:'icons',show_boost_remaining:true};
+      try{
+        if(hotWater)feature._render();else feature.updated();
+        await Promise.resolve();
+        assert.equal(properties['--wiser-boost-remaining'],JSON.stringify(`${language}: duration 18`));
+      }finally{feature.disconnectedCallback();}
+    }
+  }
 });

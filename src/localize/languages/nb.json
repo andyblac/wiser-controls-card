@@ -20,7 +20,6 @@
   "1_hour": "1 time",
   "2_hours": "2 timer",
   "3_hours": "3 timer",
-  "minutes_short": "{count} min",
   "close_all": "Lukk alle",
   "resume_schedules": "Gjenoppta tidsplaner",
   "no_override": "Ingen overstyring",

@@ -1165,3 +1165,18 @@ test('identification reception formatting preserves merged sources and missing r
   assert.ok(fallback[1].children[1].children[0].textContent.endsWith('= 90.5'));
   assert.ok(fallback[1].children[1].children[1].textContent.endsWith('= -50.5 RSSI · 120.5 LQI'));
 });
+
+test('panel failure retry buttons use the HA 2026.7 native label in every language',async()=>{
+  const translations=Object.fromEntries(readdirSync(resolve(__dirname,'../src/localize/languages'))
+    .filter(name=>name.endsWith('.json')).map(file=>[file.slice(0,-5),JSON.parse(readFileSync(resolve(__dirname,'../src/localize/languages',file),'utf8'))]));
+  for(const language of Object.keys(translations)){
+    const panel=setup();
+    panel._hass={locale:{language},localize:key=>key==='ui.panel.app.retry'?`${language}: native retry`:''};
+    panel._t=key=>panel._testWindow.WiserRoomsLocalize.localize(panel._hass,key);
+    panel.panel={config:{panel_id:'test',hubs:['one']}};
+    panel._cards[0].constructor.panelApiVersion=0;
+    await panel._loadCards();
+    const content=panel.shadowRoot.getElementById('overview-view');
+    assert.equal(content.children[1].textContent,`${language}: native retry`);
+  }
+});

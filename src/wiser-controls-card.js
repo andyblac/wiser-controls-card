@@ -515,10 +515,7 @@
     const mode = boostPresetWidthMode(feature.__wiserControlsBoostWidth || feature.clientWidth || 0);
     if (!isControlsCardPresetFeature(feature) || feature._config?.style === "icons" || !Number.isFinite(minutes) || mode === "icon") return options;
     const hass = feature._hass;
-    const formatter = new Intl.NumberFormat(hass?.locale?.language || hass?.language || "en", {
-      style:"unit",unit:"minute",unitDisplay:"short",maximumFractionDigits:0,
-    });
-    const remaining = minutes > 0 ? formatter.format(minutes) : `<${formatter.format(1)}`;
+    const remaining = minutes > 0 ? formatDuration(minutes,hass) : `<${formatDuration(1,hass)}`;
     const value = String(state.attributes.preset_mode || "boost");
     // Stable preset values must be formatted by HA, including the active boost status.
     const name = options.find(option => option.value === value)?.label
@@ -578,8 +575,8 @@
       countdown.append(icon);
       container.append(countdown);
     }
-    const hass = feature.hass || controlsCardForPresetFeature(feature)?._hass;
-    const label = text(hass,"minutes_short",{count:minutes});
+    const hass = feature.hass || feature._hass || controlsCardForPresetFeature(feature)?._hass;
+    const label = formatDuration(minutes,hass);
     countdown?.setAttribute?.("role","timer");
     countdown?.setAttribute?.("aria-label",label);
     control.style.setProperty("--wiser-boost-remaining",JSON.stringify(label));
@@ -1540,7 +1537,7 @@
       const fallbackControls = useNative ? "" : `<div class="controls">${brightnessControl}<button data-action="device" data-entity="${id}" data-service="turn_${on ? "off" : "on"}" aria-label="${escape(text(this._hass,on ? "turn_off" : "turn_on"))}: ${escape(this._name(state))}" title="${escape(text(this._hass,on ? "turn_off" : "turn_on"))}" ${disabled}><ha-icon icon="mdi:power"></ha-icon></button></div>`;
       const secondary = this._secondaryMarkup(state);
       const remaining = storedHotWaterBoostRemaining(state);
-      const countdown = remaining > 0 ? text(this._hass, "minutes_short", {count:Math.ceil(remaining / 60_000)}) : "";
+      const countdown = remaining > 0 ? formatDuration(Math.ceil(remaining / 60_000),this._hass) : "";
       const boostStatus = countdown ? `<span class="status-separator"> · </span><span class="status-item">${escape(text(this._hass, "boost"))} · ${escape(countdown)}</span>` : "";
       const statusMarkup = this._contentStatus(state) + boostStatus;
       const next = options.show_next_schedule === false || countdown ? "" : escape(this._deviceSchedule(state));
@@ -2020,7 +2017,7 @@
       const canBoostMode = mode => rooms.some(room => deviceType(room) === "heating" && available(room) && supportsPreset(room, mode));
       const canCancelBoosts = boostedRooms.some(room => supportsPreset(room, "cancel_overrides"));
       const boostRemaining = boostedRooms.map(overrideMinutes).filter(Number.isFinite);
-      const boostCountdown = boostRemaining.length ? text(this._hass,"minutes_short",{count:Math.min(...boostRemaining)}) : "";
+      const boostCountdown = boostRemaining.length ? formatDuration(Math.min(...boostRemaining),this._hass) : "";
       const canFollowSchedule = this._heatingScheduleTargets().length > 0;
       const canClose = rooms.some(room => isShutter(room) && available(room) && room.state !== "closed" && (room.attributes.supported_features & 2));
       const canTurnOff = type => rooms.some(state => deviceType(state) === type && available(state)
@@ -2053,7 +2050,7 @@
         const boosted = rooms.filter(room => isHotWater(room) && available(room) && room.attributes.is_boosted);
         if (boosted.length) {
           const remaining = boosted.map(boostMinutesRemaining).filter(Number.isFinite);
-          const countdown = remaining.length ? text(this._hass,"minutes_short",{count:Math.min(...remaining)}) : "";
+          const countdown = remaining.length ? formatDuration(Math.min(...remaining),this._hass) : "";
           return `<ha-button class="off cancel-all-boosts${section ? " section-action" : ""}" data-action="cancel-hot-water-boosts" size="m" appearance="filled" variant="brand" ${this._busy || !boosted.some(room => this._hotWaterBoostCancelTarget(room)) ? "disabled" : ""} title="${cancelBoostsTitle}" aria-label="${cancelBoostsTitle}"><ha-icon slot="start" icon="mdi:fire-off"></ha-icon><span class="action-label"><span>${escape(text(this._hass,"cancel_all"))}</span>${countdown ? `<small>${escape(countdown)}</small>` : ""}</span></ha-button>`;
         }
         const targets = rooms.filter(room => isHotWater(room) && available(room))
@@ -2977,7 +2974,7 @@
           padding:10px 16px
         }
       </style><ha-card data-key="card" class="${cardClasses}">${cardHeader}
-          ${this._error ? `<div data-key="error" class="message error" role="alert">${escape(this._error)}${this._discoveryFailed ? '<ha-button data-action="retry" size="s" appearance="outlined" variant="danger">Retry</ha-button>' : ""}</div>` : ""}
+          ${this._error ? `<div data-key="error" class="message error" role="alert">${escape(this._error)}${this._discoveryFailed ? `<ha-button data-action="retry" size="s" appearance="outlined" variant="danger">${escape(text(this._hass,"panel_retry"))}</ha-button>` : ""}</div>` : ""}
       ${!rooms.length ? `<p data-key="empty" class="message">${this._loading ? text(this._hass,"finding") : text(this._hass,"no_devices")}</p>` : renderGroups.map(group => `${group.startsHub ? `<section class="hub-section" data-key="hub-${escape(group.hubKey)}"><div class="hub-title"><h2>${escape(group.hubTitle)}</h2></div>` : ""}${grouped ? `<section class="room-section" data-key="section-${group.key}"><div class="section-title" data-key="heading-${group.key}"><div class="section-title-copy"><h3>${escape(group.title)}</h3><p>${groupStatus(group)}</p></div>${group.showSectionActions ? group.type === "heating" ? heatingActions(true) : scheduledDeviceActions(group.type, true) : ""}</div>` : ""}<div class="rooms" data-key="rooms-${group.key}" style="--room-columns:${preview ? 1 : this._config.device_columns}">${group.rooms.map(room => {
         const options = roomConfig(this._config, room.entity_id);
         const groupPreviewRoom = typePreview

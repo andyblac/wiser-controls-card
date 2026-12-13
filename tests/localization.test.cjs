@@ -161,3 +161,15 @@ test("tab scrolling accessibility labels use native Previous and Next in every l
     assert.equal(context.window.WiserRoomsLocalize.localize(hass,"next"),`${language}: ui.common.next`);
   }
 });
+
+test('retry labels use a native key available in HA 2026.7 and minute labels have no catalogue copies',()=>{
+  const {localize}=context.window.WiserRoomsLocalize;
+  for(const [language,catalogue] of Object.entries(languages)){
+    assert.ok(!Object.hasOwn(catalogue,'minutes_short'));
+    assert.ok(!Object.hasOwn(catalogue,'panel_retry'));
+    const hass={locale:{language},localize:key=>{
+      assert.equal(key,'ui.panel.app.retry');return `${language}: native retry`;
+    }};
+    assert.equal(localize(hass,'panel_retry'),`${language}: native retry`);
+  }
+});

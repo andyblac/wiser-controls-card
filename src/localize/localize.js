@@ -77,7 +77,7 @@
     panel_device_serial:"ui.panel.config.serial.fields.serial_number",
     panel_cancel:"ui.common.cancel",
     panel_save:"ui.common.save",
-    panel_retry:"ui.common.retry",
+    panel_retry:"ui.panel.app.retry",
     passive_mode:"component.wiser.entity.switch.passive_mode.name",
   };
 
