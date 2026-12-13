@@ -784,7 +784,7 @@
   };
   const stateContentLabel = (hass, state, content) => {
     if (isOpenThermHotWater(state) && content === "current_action") return hass?.localize?.(`${NATIVE_CURRENT_ACTION}.name`) || content;
-    if (content === "state") return hass?.localize?.("ui.common.state") || "State";
+    if (content === "state") return text(hass,"state") || content;
     const nativeName = state && hass?.formatEntityAttributeName?.(state, content);
     if (nativeName) return nativeName;
     const domain = state?.entity_id?.split(".")[0];
@@ -1892,7 +1892,7 @@
     }
     _runAction(room, config) {
       if (!config || config.action === "none") return;
-      if (config.confirmation && typeof window.confirm === "function" && !window.confirm(config.confirmation.text || "Are you sure?")) return;
+      if (config.confirmation && typeof window.confirm === "function" && !window.confirm(config.confirmation.text || text(this._hass,"confirm_action"))) return;
       const entityId = config.entity || config.entity_id || room.entity_id;
       if (config.action === "more-info") {
         this.dispatchEvent(new CustomEvent("hass-more-info", {detail:{entityId}, bubbles:true, composed:true}));

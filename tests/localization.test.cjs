@@ -61,7 +61,7 @@ test("without HA formatters the panel preserves data instead of guessing transla
 test("API mirror positions and state use actual native HA translation definitions",()=>{
   const state={entity_id:"cover.living",state:"closed",attributes:{current_position:0}};
   const calls=[];
-  const hass={localize:key=>key==="ui.common.state"?"Native state label":"",
+  const hass={localize:key=>key==="ui.components.state-content-picker.state"?"Native state label":"",
     formatEntityState:source=>{assert.equal(source,state);return "Native closed";},
     formatEntityAttributeName:(source,key)=>{assert.equal(source,state);calls.push(key);return "Native position";},
     formatEntityAttributeValue:(source,key,value)=>{assert.equal(source,state);calls.push(key);return `Native ${value}`;}};
@@ -171,5 +171,21 @@ test('retry labels use a native key available in HA 2026.7 and minute labels hav
       assert.equal(key,'ui.panel.app.retry');return `${language}: native retry`;
     }};
     assert.equal(localize(hass,'panel_retry'),`${language}: native retry`);
+  }
+});
+
+test('Press, State and confirmation labels use HA 2026.7 native keys in every language',()=>{
+  const {localize}=context.window.WiserRoomsLocalize;
+  const keys={press:'ui.card.button.press',state:'ui.components.state-content-picker.state',confirm_action:'ui.dialogs.generic.default_confirmation_title'};
+  const source={entity_id:'cover.room',state:'closed',attributes:{}};
+  for(const [language,catalogue] of Object.entries(languages)){
+    const hass={locale:{language},localize:key=>{
+      assert.ok(Object.values(keys).includes(key));return `${language}: ${key}`;
+    }};
+    for(const [name,key] of Object.entries(keys)){
+      assert.ok(!Object.hasOwn(catalogue,name));
+      assert.equal(localize(hass,name),`${language}: ${key}`);
+    }
+    assert.equal(attributeLabel(hass,'current_state',source),`${language}: ${keys.state}`);
   }
 });

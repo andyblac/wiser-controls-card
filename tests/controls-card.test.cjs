@@ -50,7 +50,7 @@ function setup({presetFeature,hotWaterPresetFeature} = {}) {
     'component.wiser.entity.switch.passive_mode.name':'Passive mode',
     'ui.panel.lovelace.editor.features.types.area-controls.controls_options.cover-shutter':'Shutters',
     'ui.components.selectors.automation_behavior.trigger.options.all.label':'All',
-    'ui.common.show':'Show', 'ui.common.name':'Name', 'ui.common.next':'Next', 'ui.common.state':'State', 'ui.card.climate.currently':'Current',
+    'ui.common.show':'Show', 'ui.common.name':'Name', 'ui.common.next':'Next', 'ui.components.state-content-picker.state':'State', 'ui.card.climate.currently':'Current',
     'state.default.unavailable':'Unavailable',
     'component.switch.entity_component._.state.on':'On', 'component.switch.entity_component._.state.off':'Off',
     'ui.card.climate.target':'Target',
@@ -3446,5 +3446,38 @@ test('climate and OpenTherm icon boost countdowns use native duration formatting
         assert.equal(properties['--wiser-boost-remaining'],JSON.stringify(`${language}: duration 18`));
       }finally{feature.disconnectedCallback();}
     }
+  }
+});
+
+test('state tooltips and default confirmation prompts use native HA translations in every language',()=>{
+  for(const language of ['da','de','en-GB','en-US','es','fi','fr','hu','nb','nl','pt','sv']){
+    const {card,states,window,calls}=setup();
+    const originalLocalize=card._hass.localize;
+    card._hass.locale={language};
+    card._hass.localize=key=>({
+      'ui.components.state-content-picker.state':`${language}: native state`,
+      'ui.dialogs.generic.default_confirmation_title':`${language}: native confirmation`,
+    })[key]||originalLocalize(key);
+    card.setConfig({entities:['climate.bedroom'],device_options:{'climate.bedroom':{state_content:['state']}}});
+    assert.ok(card.shadowRoot.innerHTML.includes(`title="${language}: native state"`));
+    const prompts=[];
+    let confirmed=false;
+    window.confirm=message=>{prompts.push(message);return confirmed;};
+    const room=states['climate.bedroom'];
+    const action={action:'perform-action',perform_action:'switch.turn_on',target:{entity_id:'switch.lamp'},confirmation:true};
+    const original=JSON.stringify(action);
+    card._runAction(room,action);
+    assert.equal(prompts[0],`${language}: native confirmation`);
+    assert.equal(calls.length,0);
+    confirmed=true;
+    card._runAction(room,action);
+    assert.equal(calls.length,1);
+    assert.equal(calls[0][0],'switch');assert.equal(calls[0][1],'turn_on');
+    assert.equal(calls[0][3],action.target);
+    const custom='My custom English confirmation';
+    card._runAction(room,{...action,confirmation:{text:custom}});
+    assert.equal(prompts.at(-1),custom);
+    assert.equal(calls.length,2);
+    assert.equal(JSON.stringify(action),original);
   }
 });

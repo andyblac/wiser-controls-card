@@ -17,6 +17,9 @@
     room_type:"ui.components.selectors.selector.types.area",
     mode:"ui.card.climate.mode",
     details:"ui.common.more_info",
+    press:"ui.card.button.press",
+    state:"ui.components.state-content-picker.state",
+    confirm_action:"ui.dialogs.generic.default_confirmation_title",
     position:"component.cover.entity_component._.state_attributes.current_position.name",
     brightness:"component.light.entity_component._.state_attributes.brightness.name",
     open_cover:"ui.card.cover.open_cover",
@@ -151,7 +154,7 @@
   const nativeAttribute = key => ({current_lift:"current_position",current_tilt:"current_tilt_position"})[key] || key;
 
   const attributeLabel = (hass, key, state) => {
-    if (key === "current_state" && state) return nativeText(hass,"ui.common.state") || key;
+    if (key === "current_state" && state) return localize(hass,"state") || key;
     key = nativeAttribute(key);
     const fallback = key.replaceAll("_", " ").replace(/^./, character => character.toUpperCase());
     const native = state && hass?.formatEntityAttributeName?.(state, key);

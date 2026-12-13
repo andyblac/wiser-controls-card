@@ -1455,7 +1455,7 @@ class WiserRoomsPanel extends HTMLElement {
         } else if (domain === "button") {
           value = document.createElement("button");
           value.type = "button";
-          value.textContent = this._hass.localize?.("ui.components.button.press") || "Press";
+          value.textContent = window.WiserRoomsLocalize.localize(hass,"press");
           value.addEventListener("click",() => callService("button","press",{entity_id:entityId}));
         } else {
           value = document.createElement("span");

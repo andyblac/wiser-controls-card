@@ -1180,3 +1180,24 @@ test('panel failure retry buttons use the HA 2026.7 native label in every langua
     assert.equal(content.children[1].textContent,`${language}: native retry`);
   }
 });
+
+test('fallback button controls use native Press labels and retain their service action in every language',()=>{
+  for(const language of readdirSync(resolve(__dirname,'../src/localize/languages')).filter(name=>name.endsWith('.json')).map(name=>name.slice(0,-5))){
+    const panel=setup();
+    const calls=[];
+    const state={entity_id:'button.identify',state:'unknown',attributes:{friendly_name:'Identify'}};
+    panel._hass={locale:{language},states:{[state.entity_id]:state},localize:key=>{
+      assert.equal(key,'ui.card.button.press');return `${language}: native press`;
+    },callService:(...args)=>calls.push(args)};
+    const card=panel._fallbackEntityCard({type:'entities',entities:[state.entity_id]});
+    const button=card.children[0].children[2];
+    assert.equal(button.textContent,`${language}: native press`);
+    button.listeners.click();
+    assert.equal(calls.length,1);
+    assert.equal(calls[0][0],'button');assert.equal(calls[0][1],'press');
+    assert.equal(calls[0][2].entity_id,state.entity_id);
+    // A fallback card can receive a newer HA context before its panel does.
+    card.hass={...panel._hass,localize:()=> 'Updated native press'};
+    assert.equal(card.children[0].children[2].textContent,'Updated native press');
+  }
+});
