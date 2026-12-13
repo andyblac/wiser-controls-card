@@ -2271,7 +2271,7 @@ test('remaining boost time follows the preset icons without replacing the active
     assert.equal(stylesheet(),undefined);
     feature._config = {style:'dropdown',show_boost_remaining:true};
     const options = feature._getOptions();
-    assert.match(options[0].label,/29m|28m/);
+    assert.match(options[0].label,/(29|28)\s*min/);
     await update();
     assert.equal(stylesheet(),undefined);
   } finally {
@@ -3289,5 +3289,23 @@ test('light brightness and shutter positions use native attributes without chang
     assert.ok(card._renderShutter(cover).includes(`${language}: native position`));
     assert.equal(light.attributes.brightness,128);
     assert.equal(cover.attributes.current_position,52.5);
+  }
+});
+
+test('stable active boost statuses use native HA labels and localized duration units in all languages',()=>{
+  const source=loadCardSource();
+  const start=source.indexOf('  const augmentBoostPresetOptions =');
+  const end=source.indexOf('  const styleBoostPresetIcons =',start);
+  const exports={};
+  new Function('exports','boostPresetState','boostMinutesRemaining','boostPresetWidthMode','isControlsCardPresetFeature',source.slice(start,end)+'exports.format=augmentBoostPresetOptions;')(exports,feature=>feature._stateObj,()=>42,()=> 'full',()=> true);
+  for(const language of ['da','de','en-GB','en-US','es','fi','fr','hu','nb','nl','pt','sv']){
+    const state={attributes:{preset_mode:'boost'}};
+    const feature={_stateObj:state,_config:{style:'dropdown'},_hass:{locale:{language},formatEntityAttributeValue:(source,key,value)=>{
+      assert.equal(source,state);assert.equal(key,'preset_mode');assert.equal(value,'boost');return `${language}: native boost`;
+    }}};
+    const options=exports.format(feature,[{value:'boost_30m',label:'Existing action'}]);
+    assert.equal(options[0].value,'boost');
+    assert.equal(options[0].label,`${language}: native boost · ${new Intl.NumberFormat(language,{style:'unit',unit:'minute',unitDisplay:'short',maximumFractionDigits:0}).format(42)}`);
+    assert.equal(options[1].value,'boost_30m');
   }
 });

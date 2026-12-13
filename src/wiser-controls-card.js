@@ -508,9 +508,16 @@
     const minutes = boostMinutesRemaining(state);
     const mode = boostPresetWidthMode(feature.__wiserControlsBoostWidth || feature.clientWidth || 0);
     if (!isControlsCardPresetFeature(feature) || feature._config?.style === "icons" || !Number.isFinite(minutes) || mode === "icon") return options;
-    const remaining = minutes > 0 ? `${minutes}m` : "<1m";
-    const value = String(state.attributes.preset_mode || "Boost");
-    const name = value.replace(/\s+<?\d+m$/i, "").trim() || "Boost";
+    const hass = feature._hass;
+    const formatter = new Intl.NumberFormat(hass?.locale?.language || hass?.language || "en", {
+      style:"unit",unit:"minute",unitDisplay:"short",maximumFractionDigits:0,
+    });
+    const remaining = minutes > 0 ? formatter.format(minutes) : `<${formatter.format(1)}`;
+    const value = String(state.attributes.preset_mode || "boost");
+    // Stable preset values must be formatted by HA, including the active boost status.
+    const name = options.find(option => option.value === value)?.label
+      || hass?.formatEntityAttributeValue?.(state,"preset_mode",value)
+      || value.replace(/\s+<?\d+m$/i, "").trim();
     return [
       {value,label:mode === "full" ? `${name} · ${remaining}` : remaining},
       ...options.filter(option => option.value !== value),
