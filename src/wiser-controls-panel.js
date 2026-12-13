@@ -1895,12 +1895,13 @@ class WiserRoomsPanel extends HTMLElement {
     return {section,count:list.children.length};
   }
 
-  _receptionSignal(attributes, prefix) {
+  _receptionSignal(attributes, prefix, formatValue) {
     const parts = [];
-    const rssi = attributes[`${prefix}_rssi`] ?? attributes[`${prefix}_RSSI`];
-    const lqi = attributes[`${prefix}_lqi`] ?? attributes[`${prefix}_LQI`];
-    if (rssi !== undefined && rssi !== null) parts.push(`${rssi} RSSI`);
-    if (lqi !== undefined && lqi !== null) parts.push(`${lqi} LQI`);
+    for (const metric of ["rssi","lqi"]) {
+      const key = attributes[`${prefix}_${metric}`] != null
+        ? `${prefix}_${metric}` : `${prefix}_${metric.toUpperCase()}`;
+      if (attributes[key] != null) parts.push(`${formatValue(key)} ${metric.toUpperCase()}`);
+    }
     return parts.join(" · ");
   }
 
@@ -1915,8 +1916,17 @@ class WiserRoomsPanel extends HTMLElement {
       ? `${this._attributeValue(attributes.hub_route,"hub_route",signalState)}${attributes.repeater ? ` (${attributes.repeater})` : ""}`
       : attributes.repeater;
     const unknown = this._hass.localize?.("state.default.unknown") || "Unknown";
-    const deviceReception = this._receptionSignal(attributes,"device_reception");
-    const controllerReception = this._receptionSignal(attributes,"controller_reception");
+    const primaryState = Object.values(this._hass.states || {}).find(state => state.attributes === primaryAttributes);
+    const formatReception = key => {
+      const value = attributes[key];
+      if (value == null) return undefined;
+      // Preserve the source entity and attribute key, including older hub aliases.
+      // HA 2026.7 formats numeric attributes using the user's number preferences.
+      const source = Object.hasOwn(signalState?.attributes || {},key) ? signalState : primaryState;
+      return source && this._hass.formatEntityAttributeValue?.(source,key,value) || String(value);
+    };
+    const deviceReception = this._receptionSignal(attributes,"device_reception",formatReception);
+    const controllerReception = this._receptionSignal(attributes,"controller_reception",formatReception);
     return {
       identity:[
         this._identificationCard("mdi:memory","panel_device_equipment",productIdentifier,"panel_product_type",productType),
@@ -1928,8 +1938,8 @@ class WiserRoomsPanel extends HTMLElement {
         this._identificationCard("mdi:signal","panel_signal_quality",(attributes.displayed_signal_strength != null
           ? this._attributeValue(attributes.displayed_signal_strength,"displayed_signal_strength",signalState)
           : signalState && this._hass.formatEntityState?.(signalState)),"panel_hub_route",route,true),
-        this._identificationCard("mdi:signal-cellular-outline","panel_device_reception",attributes.device_reception_percent ?? (deviceReception ? unknown : undefined),"panel_device_reception_details",deviceReception),
-        this._identificationCard("mdi:signal-cellular-3","panel_controller_reception",attributes.controller_reception_percent ?? (controllerReception ? unknown : undefined),"panel_controller_reception_details",controllerReception,true),
+        this._identificationCard("mdi:signal-cellular-outline","panel_device_reception",formatReception("device_reception_percent") ?? (deviceReception ? unknown : undefined),"panel_device_reception_details",deviceReception),
+        this._identificationCard("mdi:signal-cellular-3","panel_controller_reception",formatReception("controller_reception_percent") ?? (controllerReception ? unknown : undefined),"panel_controller_reception_details",controllerReception,true),
       ].filter(Boolean),
     };
   }

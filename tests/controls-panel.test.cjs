@@ -1104,3 +1104,64 @@ test('version mismatch displays localized text and logs its English cause only o
     assert.equal(logs.at(-1).at(-1).message,'Wiser Controls requires its matching controls card build');
   }
 });
+
+test('identification reception readings use native attribute formatting in every language',()=>{
+  const languages=readdirSync(resolve(__dirname,'../src/localize/languages'))
+    .filter(name=>name.endsWith('.json')).map(name=>name.slice(0,-5));
+  for(const language of languages){
+    for(const legacy of [false,true]){
+      for(const numberFormat of ['language','none']){
+        const panel=setup();
+        const attributes={device_reception_percent:87.5,controller_reception_percent:0};
+        for(const [key,value] of Object.entries({device_reception_rssi:-52.75,device_reception_lqi:99.5,controller_reception_rssi:-60.25,controller_reception_lqi:0})){
+          attributes[legacy?key.replace(/rssi|lqi/,part=>part.toUpperCase()):key]=value;
+        }
+        const state={entity_id:'sensor.socket_signal',state:'good',attributes};
+        const original=JSON.stringify(state);
+        const calls=[];
+        const format=value=>numberFormat==='none'?String(value):new Intl.NumberFormat(language).format(value);
+        panel._hass={locale:{language,number_format:numberFormat},states:{[state.entity_id]:state},
+          formatEntityAttributeValue:(source,key,value)=>{
+            assert.equal(source,state);
+            assert.equal(value,attributes[key]);
+            calls.push(key);
+            return `native:${format(value)}`;
+          },
+        };
+        const cards=panel._deviceIdentificationCards({},state).zigbee;
+        assert.equal(cards.length,2);
+        const headline=index=>cards[index].children[1].children[0].textContent;
+        const detail=index=>cards[index].children[1].children[1].textContent;
+        assert.ok(headline(0).endsWith(`= native:${format(87.5)}`));
+        assert.ok(headline(1).endsWith('= native:0'));
+        assert.ok(detail(0).endsWith(`= native:${format(-52.75)} RSSI · native:${format(99.5)} LQI`));
+        assert.ok(detail(1).endsWith(`= native:${format(-60.25)} RSSI · native:0 LQI`));
+        assert.deepEqual(calls.sort(),Object.keys(attributes).sort());
+        assert.equal(JSON.stringify(state),original);
+      }
+    }
+  }
+});
+
+test('identification reception formatting preserves merged sources and missing readings',()=>{
+  const panel=setup();
+  const primary={entity_id:'light.socket',state:'on',attributes:{device_reception_percent:0,device_reception_rssi:-45.5,device_reception_lqi:null}};
+  const signal={entity_id:'sensor.socket_signal',state:'good',attributes:{controller_reception_percent:90.5,controller_reception_RSSI:-50.5,controller_reception_LQI:120.5}};
+  const calls=[];
+  panel._hass={states:{[primary.entity_id]:primary,[signal.entity_id]:signal},formatEntityAttributeValue:(source,key,value)=>{
+    assert.equal(source,Object.hasOwn(signal.attributes,key)?signal:primary);
+    calls.push(key);
+    return `native:${value}`;
+  }};
+  const cards=panel._deviceIdentificationCards({},signal,primary.attributes).zigbee;
+  assert.equal(cards.length,2);
+  assert.ok(cards[0].children[1].children[0].textContent.endsWith('= native:0'));
+  assert.ok(cards[0].children[1].children[1].textContent.endsWith('= native:-45.5 RSSI'));
+  assert.equal(calls.length,5);
+  assert.ok(!calls.includes('device_reception_lqi'));
+  assert.equal(panel._deviceIdentificationCards({},undefined).zigbee.length,0);
+  delete panel._hass.formatEntityAttributeValue;
+  const fallback=panel._deviceIdentificationCards({},signal,primary.attributes).zigbee;
+  assert.ok(fallback[1].children[1].children[0].textContent.endsWith('= 90.5'));
+  assert.ok(fallback[1].children[1].children[1].textContent.endsWith('= -50.5 RSSI · 120.5 LQI'));
+});
