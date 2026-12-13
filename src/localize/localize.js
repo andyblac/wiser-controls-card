@@ -114,7 +114,7 @@
 
   // Keep the original diagnostic in English; HA supplies user-language UI text.
   const errorMessage = async (hass, error, service, fallback = "") => {
-    console.error("Wiser request failed", service, error);
+    console.error("Wiser request failed", service, error?.cause || error);
     if (error?.translation_domain && error?.translation_key) {
       try {
         const loaded = await hass?.loadBackendTranslation?.("exceptions", [error.translation_domain]);

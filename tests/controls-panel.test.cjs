@@ -78,8 +78,9 @@ function setup() {
   const sessionValues=new Map();
   const sessionStorage={getItem:key=>sessionValues.get(key),setItem:(key,value)=>sessionValues.set(key,String(value))};
   const frames=[];
+  const diagnostics=[];
   const createElement=name=>{const element=name==="wiser-controls-card"?new Card():new Element();element.localName=name;return element};
-  const context=vm.createContext({HTMLElement:Element,window:{WiserRoomsLocalize:{localize},loadCardHelpers:async()=>({createCardElement:config=>{const card=createElement("hui-card");card.setConfig(config);return card}}),matchMedia:()=>media,requestAnimationFrame:callback=>{frames.push(callback);return frames.length},cancelAnimationFrame(){},sessionStorage},setTimeout,clearTimeout,CustomEvent:class{constructor(type,options){Object.assign(this,{type},options)}},customElements:{get:key=>registry.get(key),define:(key,value)=>registry.set(key,value)},document:{createElement},console:{error(){}}});
+  const context=vm.createContext({HTMLElement:Element,window:{WiserRoomsLocalize:{localize},loadCardHelpers:async()=>({createCardElement:config=>{const card=createElement("hui-card");card.setConfig(config);return card}}),matchMedia:()=>media,requestAnimationFrame:callback=>{frames.push(callback);return frames.length},cancelAnimationFrame(){},sessionStorage},setTimeout,clearTimeout,CustomEvent:class{constructor(type,options){Object.assign(this,{type},options)}},customElements:{get:key=>registry.get(key),define:(key,value)=>registry.set(key,value)},document:{createElement},console:{error:(...args)=>diagnostics.push(args)}});
   const languages = Object.fromEntries(readdirSync(resolve(__dirname,"../src/localize/languages"))
     .filter(file => file.endsWith(".json"))
     .map(file => [file.slice(0,-5),JSON.parse(readFileSync(resolve(__dirname,"../src/localize/languages",file),"utf8"))]));
@@ -115,6 +116,7 @@ function setup() {
     formatEntityState:state=>({unknown:"Unknown",unavailable:"Unavailable"})[state.state] || state.state,
   };
   panel._testWindow=context.window;
+  panel._testDiagnostics=diagnostics;
   panel._testMedia=media;
   panel._testFrames=frames;
   panel._testCreatePanel=()=>{
@@ -1078,5 +1080,27 @@ test('shutter override deadlines delegate to HA and respect time and timezone pr
       panel._hass.formatEntityState=undefined;
       assert.equal(panel._shutterComfortOverrideUntil(date.getTime()/1000),expected);
     }
+  }
+});
+
+test('version mismatch displays localized text and logs its English cause only once in every language',async()=>{
+  const panel=setup();
+  const logs=panel._testDiagnostics;
+  const translations=Object.fromEntries(readdirSync(resolve(__dirname,'../src/localize/languages')).filter(name=>name.endsWith('.json')).map(file=>[file.slice(0,-5),JSON.parse(readFileSync(resolve(__dirname,'../src/localize/languages',file),'utf8'))]));
+  const context=vm.createContext({window:{},console:{error:(...args)=>logs.push(args)}});
+  vm.runInContext(readFileSync(resolve(__dirname,'../src/localize/localize.js'),'utf8').replace('__WISER_ROOMS_TRANSLATIONS__',JSON.stringify(translations)),context);
+  panel._testWindow.WiserRoomsLocalize.errorMessage=context.window.WiserRoomsLocalize.errorMessage;
+  panel._hass={};
+  panel.panel={config:{panel_id:'test',hubs:['one']}};
+  panel._cards[0].constructor.panelApiVersion=0;
+  for(const language of Object.keys(translations)){
+    panel._hass={locale:{language}};
+    panel._t=key=>context.window.WiserRoomsLocalize.localize(panel._hass,key);
+    const count=logs.length;
+    await panel._loadCards();
+    const message=panel.shadowRoot.getElementById('overview-view').children[0].textContent;
+    assert.equal(message,context.window.WiserRoomsLocalize.localize(panel._hass,"panel_version_error"));
+    assert.equal(logs.length,count+1);
+    assert.equal(logs.at(-1).at(-1).message,'Wiser Controls requires its matching controls card build');
   }
 });

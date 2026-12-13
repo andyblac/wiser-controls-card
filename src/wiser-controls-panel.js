@@ -2919,9 +2919,11 @@ class WiserRoomsPanel extends HTMLElement {
     try {
       const Card = customElements.get("wiser-controls-card");
       if (Card?.panelApiVersion !== 1) {
-        throw new Error(
-          this._t("panel_version_error"),
-        );
+        // Keep the UI translated and the original diagnostic English.
+        throw Object.assign(new Error(this._t("panel_version_error")), {
+          code:"card_version_mismatch",
+          cause:new Error("Wiser Controls requires its matching controls card build"),
+        });
       }
       if (generation !== this._generation) {
         return;
@@ -2959,14 +2961,16 @@ class WiserRoomsPanel extends HTMLElement {
 
       const message = document.createElement("p");
       message.setAttribute("role", "alert");
-      message.textContent = await window.WiserRoomsLocalize.errorMessage(this._hass, error, "wiser/controls/load", this._t("panel_load_error"));
+      const fallback = error?.code === "card_version_mismatch" ? error.message : this._t("panel_load_error");
+      const text = await window.WiserRoomsLocalize.errorMessage(this._hass, error, "wiser/controls/load", fallback);
+      if (generation !== this._generation) return;
+      message.textContent = text;
 
       const retry = document.createElement("ha-button");
       retry.textContent = this._t("panel_retry");
       retry.addEventListener("click", () => this._loadCards());
 
       main.replaceChildren(message, retry);
-      console.error("Unable to load Wiser controls", error);
     }
   }
 }
