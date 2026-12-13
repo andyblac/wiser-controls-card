@@ -3136,7 +3136,7 @@ test('Hot Water boost menu labels timed OpenTherm options with temperature and d
 test('tooltips use HA labels for details and temperature range attributes',()=>{
   const {card,states}=setup();
   const hass=card._hass;
-  hass.localize=key=>({'ui.common.more_info':'Plus d’informations'})[key]||'';
+  hass.localize=key=>({'ui.panel.lovelace.editor.action-editor.actions.more-info':'Plus d’informations'})[key]||'';
   hass.formatEntityAttributeName=(_state,key)=>({current_temperature:'Température actuelle',temperature:'Température cible',target_temp_low:'Température cible inférieure',target_temp_high:'Température cible supérieure'})[key]||key;
   Object.assign(states['climate.bedroom'].attributes,{target_temp_low:18,target_temp_high:22,is_passive:true});
   card.setConfig({entities:['climate.bedroom']});

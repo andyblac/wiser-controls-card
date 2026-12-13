@@ -189,3 +189,16 @@ test('Press, State and confirmation labels use HA 2026.7 native keys in every la
     assert.equal(attributeLabel(hass,'current_state',source),`${language}: ${keys.state}`);
   }
 });
+
+test('details, States tab and serial labels use HA 2026.7-compatible resources in every language',()=>{
+  const keys={details:'ui.panel.lovelace.editor.action-editor.actions.more-info',panel_detail_states:'ui.panel.config.developer-tools.tabs.states.title',panel_device_serial:'component.wiser.entity.sensor.signal.state_attributes.serial_number.name'};
+  const {localize}=context.window.WiserRoomsLocalize;
+  for(const [language,catalogue] of Object.entries(languages)){
+    for(const [key,nativeKey] of Object.entries(keys)){
+      assert.ok(!Object.hasOwn(catalogue,key));
+      assert.equal(localize({locale:{language},localize:requested=>{
+        assert.equal(requested,nativeKey);return `${language}: native label`;
+      }},key),`${language}: native label`);
+    }
+  }
+});

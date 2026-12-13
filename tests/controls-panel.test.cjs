@@ -102,7 +102,7 @@ function setup() {
       "ui.card.alarm_control_panel.modes_label":"Modes",
       "ui.dialogs.entity_registry.editor.device_classes.binary_sensor.power":"Power",
       "panel.home":"Overview",
-      "ui.panel.config.tools.tabs.states.title":"States",
+      "ui.panel.config.developer-tools.tabs.states.title":"States",
       "ui.dialogs.entity_registry.settings":"Settings",
       "ui.dialogs.more_info_control.logbook":"Activity",
     })[key] || "",
