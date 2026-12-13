@@ -214,7 +214,7 @@ test('cold native resources are shared across Controls hosts and resolved from l
       'component.wiser.entity.sensor.signal.state_attributes.serial_number.name':`${language}: cold serial`,
     };
     const calls=[];
-    const hass={connection:{},locale:{language},localize:()=>'',
+    const hass={connection:{},locale:{language},localize:key=>key==='ui.sidebar.sidebar_toggle'?`${language}: native sidebar`:'',
       loadFragmentTranslation:async fragment=>{
         calls.push(['fragment',fragment]);return key=>key.startsWith(`ui.panel.${fragment}.`)?values[key]:undefined;
       },loadBackendTranslation:async(category,domains)=>{
@@ -222,10 +222,13 @@ test('cold native resources are shared across Controls hosts and resolved from l
       },
     };
     assert.equal(localize(hass,'panel_title'),'');
+    assert.ok(!Object.hasOwn(languages[language],'panel_menu'));
+    assert.equal(localize(hass,'panel_menu'),`${language}: native sidebar`);
     const first=ensureTranslations(hass);
     assert.equal(ensureTranslations({...hass}),first);
     await first;
     const updated=withTranslations(hass);
+    assert.equal(localize(updated,'panel_menu'),`${language}: native sidebar`);
     assert.equal(localize(updated,'panel_title'),`${language}: cold Controls`);
     assert.equal(updated.localize('ui.panel.lovelace.editor.card.generic.manual'),`${language}: cold Manual`);
     assert.equal(localize(updated,'heating'),`${language}: cold Heating`);

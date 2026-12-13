@@ -5,6 +5,7 @@
   // Home Assistant owns generic UI and entity-state wording. Local files only
   // provide translations for Wiser-specific concepts.
   const nativeKeys = {
+    panel_menu:"ui.sidebar.sidebar_toggle",
     all_off:"ui.card.toggle-group.all_off",
     temperature_none:"ui.common.none",
     cancel_all:"ui.card.script.cancel_all",

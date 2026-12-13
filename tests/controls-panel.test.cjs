@@ -1204,14 +1204,16 @@ test('fallback button controls use native Press labels and retain their service 
 
 test('Controls panel redraws its native heading after cold-start resources load',async()=>{
   const panel=setup(),requests=[];
-  const hass={connection:{},states:{},locale:{language:'fr'},localize:()=>'',
+  const hass={connection:{},states:{},locale:{language:'fr'},localize:key=>key==='ui.sidebar.sidebar_toggle'?'FROID SIDEBAR':'',
     loadFragmentTranslation:async fragment=>{
       requests.push(['fragment',fragment]);return key=>key==='ui.panel.config.devices.entities.control'?'FROID CONTROLS':undefined;
     },loadBackendTranslation:async category=>{requests.push([category]);return ()=>'';},
   };
   panel.hass=hass;
+  assert.equal(panel.shadowRoot.getElementById('menu').title,'FROID SIDEBAR');
   await panel._testWindow.WiserRoomsLocalize.ensureTranslations(hass);await Promise.resolve();
   assert.equal(panel.shadowRoot.getElementById('panel-title').textContent,'FROID CONTROLS');
+  assert.equal(panel.shadowRoot.getElementById('menu').title,'FROID SIDEBAR');
   assert.equal(requests.length,4);
   await panel._ensureEntityTranslations();
   assert.equal(requests.length,4,'Device details reuse resources already loaded by the panel.');
