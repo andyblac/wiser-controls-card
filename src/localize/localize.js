@@ -101,7 +101,9 @@
 
   const translationLoads = new WeakMap();
   const translationContexts = new WeakMap();
-  const translationContext = hass => hass.connection || translationContexts.get(hass) || hass;
+  const translatedLanguages = new WeakMap();
+  const localizerContexts = new WeakMap();
+  const translationContext = hass => hass.connection || translationContexts.get(hass) || (hass.localize && localizerContexts.get(hass.localize)) || hass;
   const translationLanguage = hass => hass.locale?.language || hass.language || "en";
   const ensureTranslations = hass => {
     if (!hass?.loadFragmentTranslation && !hass?.loadBackendTranslation) return undefined;
@@ -145,7 +147,10 @@
   };
 
   const nativeText = (hass, key, ...args) => {
-    const value = hass?.localize?.(key,...args);
+    // A copied HA context can retain our wrapper while its profile language changes.
+    const wrapperLanguage = hass?.localize && translatedLanguages.get(hass.localize);
+    const value = !hass || (wrapperLanguage && wrapperLanguage !== translationLanguage(hass))
+      ? undefined : hass.localize?.(key,...args);
     if (value && value !== key) return value;
     const entry = hass && translationLoads.get(translationContext(hass))?.get(translationLanguage(hass));
     return entry?.localizers.map(lookup => lookup(key,...args)).find(text => text && text !== key) || "";
@@ -154,6 +159,8 @@
     // Publish a fresh context so native children redraw before HA updates its localizer.
     const translated = {...hass,localize:(key,...args) => nativeText(hass,key,...args)};
     translationContexts.set(translated,translationContext(hass));
+    translatedLanguages.set(translated.localize,translationLanguage(hass));
+    localizerContexts.set(translated.localize,translationContext(hass));
     return translated;
   };
 

@@ -265,3 +265,23 @@ test('Controls translation loading retries failures, preserves English diagnosti
     assert.equal(localize(current,'panel_title'),'DE native label');
   }finally{context.console=previousConsole;}
 });
+
+
+test('copied Controls contexts use the current profile language before and after native loading in all languages',async()=>{
+  const {ensureTranslations,withTranslations,localize}=context.window.WiserRoomsLocalize;
+  let hass={connection:{},locale:{language:'en-US'},localize:()=>''};
+  const key='ui.panel.config.devices.entities.control';
+  for(const language of Object.keys(languages)){
+    let loads=0;
+    hass={...hass,locale:{language},loadFragmentTranslation:async fragment=>{
+      loads++;return requested=>requested===key?`${language}: native Controls`:undefined;
+    }};
+    assert.equal(localize(hass,'panel_title'),'');
+    const request=ensureTranslations(hass);await request;
+    hass=withTranslations(hass);
+    assert.equal(localize(hass,'panel_title'),`${language}: native Controls`);
+    assert.equal(hass.localize(key),`${language}: native Controls`);
+    assert.equal(ensureTranslations({...hass,states:{}}),request);
+    assert.equal(loads,2);
+  }
+});
