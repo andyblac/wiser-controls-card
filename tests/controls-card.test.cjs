@@ -1803,7 +1803,7 @@ test('Close all reports individual shutter failures and releases busy state', as
   card._hass.callService = async (...args) => { calls.push(args); throw Error('jammed'); };
   await card._closeAll();
   assert.equal(calls.length,1);
-  assert.match(card._error,/Could not close: Office shutter/);
+  assert.match(card._error,/Office shutter: jammed/);
   assert.equal(card._busy,false);
   shutter.state = 'closed'; card._render();
   assert.match(card.shadowRoot.innerHTML, /<ha-button[^>]*data-action="all-close"[^>]*disabled/);
@@ -3206,4 +3206,22 @@ test('OpenTherm header boost menu resolves legacy names and sends canonical serv
   assert.equal(options.length,1);assert.equal(options[0].key,'boost_15m');
   await card._boostHotWater(state.entity_id,'Boost 15 Mins');
   assert.equal(calls[0][2].operation_mode,'boost_15m');
+});
+
+
+test('bulk failure messages use HA translations for every language and omit successful targets',async()=>{
+  const languages=fs.readdirSync(path.resolve(__dirname,'../src/localize/languages')).map(file=>file.slice(0,-5));
+  for(const language of languages){
+    const {card}=setup();
+    const error={message:'English diagnostic',translation_domain:'climate',translation_key:'temp_out_of_range',translation_placeholders:{check_temp:'60',min_temp:'5',max_temp:'30'}};
+    card._hass={...card._hass,language,loadBackendTranslation:async(category,domains)=>{
+      assert.equal(category,'exceptions');assert.deepEqual(Array.from(domains),['climate']);
+      return (key,values)=>{assert.equal(key,'component.climate.exceptions.temp_out_of_range.message');assert.equal(values.check_temp,'60');return `${language}: native range error`;};
+    }};
+    const targets=[{room:{entity_id:'climate.failed',attributes:{friendly_name:'User room'}}},{room:{entity_id:'climate.ok',attributes:{friendly_name:'Successful room'}}}];
+    const text=await card._bulkFailureMessage(targets,[{status:'rejected',reason:error},{status:'fulfilled',value:null}],()=> 'climate.set_temperature',target=>target.room);
+    assert.equal(text,`User room: ${language}: native range error`);
+    assert.equal(error.message,'English diagnostic');
+    assert.equal(await card._bulkFailureMessage(targets,[{status:'fulfilled'},{status:'fulfilled'}],'climate.set_temperature',target=>target.room),'');
+  }
 });

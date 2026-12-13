@@ -1555,14 +1555,22 @@
       catch (error) { this._error = `${this._name(state)}: ${await errorMessage(this._hass, error, `${domain}.${service}`)}`; }
       finally { this._busy = false; this._render(); }
     }
+    async _bulkFailureMessage(targets, results, serviceFor, entityFor = target => target) {
+      // Keep each failed entity and its original diagnostic; HA translates the error.
+      const failures = targets.flatMap((target, index) => results[index].status === "rejected"
+        ? [{target, error: results[index].reason}] : []);
+      return (await Promise.all(failures.map(async ({target, error}) => {
+        const service = typeof serviceFor === "function" ? serviceFor(target) : serviceFor;
+        return `${this._name(entityFor(target))}: ${await errorMessage(this._hass, error, service)}`;
+      }))).join("; ");
+    }
     async _allOff() {
       if (this._busy) return;
       const rooms = this._rooms().filter(room => !isShutter(room) && available(room) && room.state !== "off" && room.attributes.hvac_modes?.includes("off"));
       if (!rooms.length) return;
       this._busy = true; this._error = ""; this._render();
       const results = await Promise.allSettled(rooms.map(async room => this._hass.callService("climate", "set_hvac_mode", {entity_id: room.entity_id, hvac_mode: "off"})));
-      const failed = rooms.filter((_, i) => results[i].status === "rejected");
-      if (failed.length) this._error = `Could not turn off: ${failed.map(room => this._name(room)).join(", ")}. Please retry.`;
+      this._error = await this._bulkFailureMessage(rooms, results, "climate.set_hvac_mode");
       this._busy = false; this._render();
     }
     async _cancelAllOverrides() {
@@ -1572,8 +1580,7 @@
       if (!rooms.length) return;
       this._busy = true; this._error = ""; this._render();
       const results = await Promise.allSettled(rooms.map(room => this._hass.callService("climate", "set_preset_mode", {entity_id:room.entity_id, preset_mode:presetMode(room, "cancel_overrides")})));
-      const failed = rooms.filter((_, index) => results[index].status === "rejected");
-      if (failed.length) this._error = `Could not cancel overrides: ${failed.map(room => this._name(room)).join(", ")}. Please retry.`;
+      this._error = await this._bulkFailureMessage(rooms, results, "climate.set_preset_mode");
       this._busy = false; this._render();
     }
     _heatingScheduleTargets() {
@@ -1587,8 +1594,7 @@
       if (!rooms.length) return;
       this._busy = true; this._error = ""; this._render();
       const results = await Promise.allSettled(rooms.map(room => this._hass.callService("climate", "set_hvac_mode", {entity_id:room.entity_id, hvac_mode:"auto"})));
-      const failed = rooms.filter((_, index) => results[index].status === "rejected");
-      if (failed.length) this._error = `Could not follow schedules: ${failed.map(room => this._name(room)).join(", ")}. Please retry.`;
+      this._error = await this._bulkFailureMessage(rooms, results, "climate.set_hvac_mode");
       this._busy = false; this._render();
     }
     async _boostAll(requestedPreset) {
@@ -1600,8 +1606,7 @@
       if (!rooms.length) return;
       this._busy = true; this._error = ""; this._render();
       const results = await Promise.allSettled(rooms.map(room => this._hass.callService("climate", "set_preset_mode", {entity_id:room.entity_id, preset_mode:presetMode(room, key)})));
-      const failed = rooms.filter((_, index) => results[index].status === "rejected");
-      if (failed.length) this._error = `Could not boost: ${failed.map(room => this._name(room)).join(", ")}. Please retry.`;
+      this._error = await this._bulkFailureMessage(rooms, results, "climate.set_preset_mode");
       this._busy = false; this._render();
     }
     _hotWaterBoostOptions(room) {
@@ -1673,8 +1678,7 @@
       this._hotWaterBoostMenuOpen = false;
       this._busy = true; this._error = ""; this._render();
       const results = await Promise.allSettled(targets.map(target => this._hass.callService(target.domain,target.service,target.data)));
-      const failed = targets.filter((_,index) => results[index].status === "rejected");
-      if (failed.length) this._error = `Could not cancel boosts: ${failed.map(target => this._name(target.room)).join(", ")}. Please retry.`;
+      this._error = await this._bulkFailureMessage(targets, results, target => `${target.domain}.${target.service}`, target => target.room);
       this._busy = false; this._render();
     }
     async _cancelAllBoosts() {
@@ -1684,8 +1688,7 @@
       if (!rooms.length) return;
       this._busy = true; this._error = ""; this._render();
       const results = await Promise.allSettled(rooms.map(room => this._hass.callService("climate", "set_preset_mode", {entity_id:room.entity_id, preset_mode:presetMode(room, "cancel_overrides")})));
-      const failed = rooms.filter((_, index) => results[index].status === "rejected");
-      if (failed.length) this._error = `Could not cancel boosts: ${failed.map(room => this._name(room)).join(", ")}. Please retry.`;
+      this._error = await this._bulkFailureMessage(rooms, results, "climate.set_preset_mode");
       this._busy = false; this._render();
     }
     async _closeAll() {
@@ -1694,8 +1697,7 @@
       if (!shutters.length) return;
       this._busy = true; this._error = ""; this._render();
       const results = await Promise.allSettled(shutters.map(async room => this._hass.callService("cover", "close_cover", {entity_id:room.entity_id})));
-      const failed = shutters.filter((_, index) => results[index].status === "rejected");
-      if (failed.length) this._error = `Could not close: ${failed.map(room => this._name(room)).join(", ")}. Please retry.`;
+      this._error = await this._bulkFailureMessage(shutters, results, "cover.close_cover");
       this._busy = false; this._render();
     }
     async _allDevicesOff(type) {
@@ -1709,8 +1711,7 @@
         : isStoredHotWaterClimate(state)
           ? this._hass.callService("climate", "set_hvac_mode", {entity_id:state.entity_id,hvac_mode:"off"})
           : this._hass.callService(isLight(state) ? "light" : "switch", "turn_off", {entity_id:state.entity_id})));
-      const failed = devices.filter((_, index) => results[index].status === "rejected");
-      if (failed.length) this._error = `Could not turn off: ${failed.map(state => this._name(state)).join(", ")}. Please retry.`;
+      this._error = await this._bulkFailureMessage(devices, results, state => isOpenThermHotWater(state) ? "water_heater.turn_off" : isStoredHotWaterClimate(state) ? "climate.set_hvac_mode" : `${isLight(state) ? "light" : "switch"}.turn_off`);
       this._busy = false; this._render();
     }
     _scheduleModeTarget(device) {
@@ -1752,8 +1753,7 @@
         await this._hass.callService(target.domain, target.service, {entity_id:target.device.entity_id,...target.data});
         if (target.cancelOverride) await this._hass.callService("climate", "set_preset_mode", {entity_id:target.device.entity_id,preset_mode:presetMode(target.device, "cancel_overrides")});
       }));
-      const failed = targets.filter((_, index) => results[index].status === "rejected");
-      if (failed.length) this._error = `Could not resume schedules: ${failed.map(target => this._name(target.device)).join(", ")}. Please retry.`;
+      this._error = await this._bulkFailureMessage(targets, results, target => target.domain ? `${target.domain}.${target.service}` : "select.select_option", target => target.device);
       this._busy = false; this._render();
     }
     _click(event) {

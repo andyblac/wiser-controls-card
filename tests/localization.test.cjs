@@ -152,3 +152,12 @@ test("action errors use native HA metadata in every language and keep English di
   }
   assert.equal(await errorMessage({localize:(key,values)=>{assert.equal(key,"ui.notification_toast.action_failed");assert.equal(values.service,"light.turn_on");return "Native action failure";}},{},"light.turn_on"),"Native action failure");
 });
+
+
+test("tab scrolling accessibility labels use native Previous and Next in every language",()=>{
+  for(const language of Object.keys(languages)){
+    const hass={language,localize:key=>`${language}: ${key}`};
+    assert.equal(context.window.WiserRoomsLocalize.localize(hass,"previous"),`${language}: ui.common.previous`);
+    assert.equal(context.window.WiserRoomsLocalize.localize(hass,"next"),`${language}: ui.common.next`);
+  }
+});

@@ -1651,7 +1651,7 @@
           })
           .join(
             "",
-          )}</div><button type="button" class="tab-overflow-indicator left" data-tab-scroll="left" aria-label="Scroll tabs left"><ha-icon icon="mdi:chevron-left"></ha-icon></button><button type="button" class="tab-overflow-indicator right" data-tab-scroll="right" aria-label="Scroll tabs right"><ha-icon icon="mdi:chevron-right"></ha-icon></button></div></div>`;
+          )}</div><button type="button" class="tab-overflow-indicator left" data-tab-scroll="left" aria-label="${escape(text(this._hass, "previous"))}"><ha-icon icon="mdi:chevron-left"></ha-icon></button><button type="button" class="tab-overflow-indicator right" data-tab-scroll="right" aria-label="${escape(text(this._hass, "next"))}"><ha-icon icon="mdi:chevron-right"></ha-icon></button></div></div>`;
         if (markup !== this._tabsMarkup) {
           this._tabs.innerHTML = markup;
           this._tabsMarkup = markup;
@@ -1698,7 +1698,7 @@
             })
             .join(
               "",
-            )}</div><button type="button" class="tab-overflow-indicator left" data-tab-scroll="left" aria-label="Scroll tabs left"><ha-icon icon="mdi:chevron-left"></ha-icon></button><button type="button" class="tab-overflow-indicator right" data-tab-scroll="right" aria-label="Scroll tabs right"><ha-icon icon="mdi:chevron-right"></ha-icon></button></div></div>`;
+            )}</div><button type="button" class="tab-overflow-indicator left" data-tab-scroll="left" aria-label="${escape(text(this._hass, "previous"))}"><ha-icon icon="mdi:chevron-left"></ha-icon></button><button type="button" class="tab-overflow-indicator right" data-tab-scroll="right" aria-label="${escape(text(this._hass, "next"))}"><ha-icon icon="mdi:chevron-right"></ha-icon></button></div></div>`;
             })
             .join("")}<div class="room-tools" hidden>
         ${this.hideVisibilityControl ? "" : '<ha-icon-button data-action="hide"><ha-icon></ha-icon></ha-icon-button>'}

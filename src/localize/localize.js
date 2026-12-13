@@ -55,6 +55,7 @@
     closed:"component.cover.entity_component._.state.closed",
     opening:"component.cover.entity_component._.state.opening",
     closing:"component.cover.entity_component._.state.closing",
+    previous:"ui.common.previous",
     next:"ui.common.next",
     schedule:"ui.panel.config.helpers.types.schedule",
     manual:"ui.panel.lovelace.editor.card.generic.manual",
