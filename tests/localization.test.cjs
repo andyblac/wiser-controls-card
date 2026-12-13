@@ -137,3 +137,18 @@ test("dynamic HA entity names never format without their required placeholders",
     assert.equal(calls, 1);
   }
 });
+
+
+test("action errors use native HA metadata in every language and keep English diagnostics",async()=>{
+  const {errorMessage}=context.window.WiserRoomsLocalize;
+  for(const language of Object.keys(languages)){
+    const error={message:"English hub diagnostic",translation_domain:"select",translation_key:"not_valid_option",translation_placeholders:{option:"invalid"}};
+    const hass={language,loadBackendTranslation:async(category,domains)=>{
+      assert.equal(category,"exceptions");assert.deepEqual(Array.from(domains),["select"]);
+      return (key,values)=>{assert.equal(key,"component.select.exceptions.not_valid_option.message");assert.equal(values.option,"invalid");return `${language}: native option error`;};
+    }};
+    assert.equal(await errorMessage(hass,error,"select.select_option"),`${language}: native option error`);
+    assert.equal(error.message,"English hub diagnostic");
+  }
+  assert.equal(await errorMessage({localize:(key,values)=>{assert.equal(key,"ui.notification_toast.action_failed");assert.equal(values.service,"light.turn_on");return "Native action failure";}},{},"light.turn_on"),"Native action failure");
+});

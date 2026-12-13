@@ -2949,7 +2949,7 @@ class WiserRoomsPanel extends HTMLElement {
 
       const message = document.createElement("p");
       message.setAttribute("role", "alert");
-      message.textContent = error.message || this._t("panel_load_error");
+      message.textContent = await window.WiserRoomsLocalize.errorMessage(this._hass, error, "wiser/controls/load", this._t("panel_load_error"));
 
       const retry = document.createElement("ha-button");
       retry.textContent = this._t("panel_retry");

@@ -2,7 +2,7 @@
 (() => {
   const CARD_VERSION = "__WISER_CARD_VERSION__";
   console.info(`%c WISER-CONTROLS-CARD %c ${CARD_VERSION} `, "color:#000;background:#3dcd58;font-weight:bold;padding:2px 6px;border-radius:4px 0 0 4px;", "color:#3dcd58;background:#000;font-weight:bold;padding:2px 6px;border-radius:0 4px 4px 0;");
-  const {localize:text, languageFor} = window.WiserRoomsLocalize;
+  const {localize:text, languageFor, errorMessage} = window.WiserRoomsLocalize;
   const DEVICE_TYPES = ["heating", "hot_water", "shutters", "lights", "plugs"];
   const FEATURES = ["modes", "temperature", "advance"];
   const LEGACY_CONFIG_KEYS = {
@@ -996,7 +996,7 @@
       if (!this._nativeReady && !this._nativePending) {
         this._nativePending = true;
         loadNativeFeatures().then(() => { this._nativeReady = true; this._render(); })
-          .catch(error => { this._error = error.message; this._render(); })
+          .catch(async error => { this._error = await errorMessage(this._hass, error, "wiser/controls/load", text(this._hass, "panel_load_error")); this._render(); })
           .finally(() => { this._nativePending = false; });
       }
       if (!this._entries && !this._loading && !this._discoveryFailed) this._discover();
@@ -1012,7 +1012,7 @@
         this._applySourceConfig();
       } catch (error) {
         this._discoveryFailed = true;
-        this._error = `Unable to find Wiser devices: ${error.message || error}`;
+        this._error = await errorMessage(this._hass, error, "config/entity_registry/list", text(this._hass, "panel_load_error"));
       } finally { this._loading = false; this._render(); }
     }
     async _discoverHubs() {
@@ -1219,7 +1219,7 @@
       }
       catch (error) {
         if (!this._temperatureQueue.has(room.entity_id)) this._targets.delete(room.entity_id);
-        this._error = `${this._name(room)}: ${error.message || error}`;
+        this._error = `${this._name(room)}: ${await errorMessage(this._hass, error, `climate.${service}`)}`;
       }
       finally {
         this._busy = false;
@@ -1242,7 +1242,7 @@
       this._busy = true; this._error = ""; this._render();
       try {
         await this._hass.callService("cover", service, {entity_id: room.entity_id, ...(service === "set_cover_position" ? {position} : {})});
-      } catch (error) { this._error = `Unable to control ${this._name(room)}: ${error.message || error}`; }
+      } catch (error) { this._error = `${this._name(room)}: ${await errorMessage(this._hass, error, `cover.${service}`)}`; }
       finally { this._busy = false; this._render(); }
     }
     _headerItems(room) {
@@ -1552,7 +1552,7 @@
       if (this._busy || !domain || !available(state) || !["turn_on","turn_off"].includes(service) || !this._rooms().some(item => item.entity_id === state.entity_id)) return;
       this._busy = true; this._error = ""; this._render();
       try { await this._hass.callService(domain, service, {entity_id:state.entity_id, ...data}); }
-      catch (error) { this._error = `Unable to control ${this._name(state)}: ${error.message || error}`; }
+      catch (error) { this._error = `${this._name(state)}: ${await errorMessage(this._hass, error, `${domain}.${service}`)}`; }
       finally { this._busy = false; this._render(); }
     }
     async _allOff() {
@@ -1650,7 +1650,7 @@
       if (!option) { this._render(); return; }
       this._busy = true; this._error = ""; this._render();
       try { await this._hass.callService(option.domain, option.service, option.data); }
-      catch (error) { this._error = `Could not boost ${this._name(room)}: ${error.message || error}`; }
+      catch (error) { this._error = `${this._name(room)}: ${await errorMessage(this._hass, error, `${option.domain}.${option.service}`)}`; }
       finally { this._busy = false; this._render(); }
     }
     _hotWaterBoostCancelTarget(room) {

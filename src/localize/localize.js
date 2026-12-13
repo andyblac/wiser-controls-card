@@ -110,6 +110,23 @@
     return value && value !== key ? value : "";
   };
 
+
+  // Keep the original diagnostic in English; HA supplies user-language UI text.
+  const errorMessage = async (hass, error, service, fallback = "") => {
+    console.error("Wiser request failed", service, error);
+    if (error?.translation_domain && error?.translation_key) {
+      try {
+        const loaded = await hass?.loadBackendTranslation?.("exceptions", [error.translation_domain]);
+        const key = `component.${error.translation_domain}.exceptions.${error.translation_key}.message`;
+        const value = (typeof loaded === "function" ? loaded : hass?.localize)?.(key, error.translation_placeholders || {});
+        if (value && value !== key) return value;
+      } catch (_error) { /* Retain the server diagnostic if translations cannot load. */ }
+    }
+    const key = "ui.notification_toast.action_failed";
+    const value = hass?.localize?.(key, {service});
+    return fallback || error?.message || (value && value !== key ? value : String(error));
+  };
+
   const entityLabel = (hass, state, entry) => {
     // Only full registry entries distinguish shared defaults from custom names.
     if (!state || !entry || !Object.hasOwn(entry,"original_name")) return undefined;
@@ -187,5 +204,5 @@
       || (value == null ? hass?.localize?.("state.default.unknown") : String(value));
   };
 
-  window.WiserRoomsLocalize = {languageFor, localize, attributeLabel, attributeValue, entityLabel};
+  window.WiserRoomsLocalize = {languageFor, localize, attributeLabel, attributeValue, entityLabel, errorMessage};
 })();
