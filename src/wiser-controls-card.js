@@ -453,11 +453,17 @@
     const end = overrideEnd(room);
     return end ? Math.max(0, Math.ceil((end.getTime() - Date.now()) / 60000)) : null;
   };
-  const formatDuration = minutes => {
+  const formatDuration = (minutes, hass) => {
     if (!Number.isFinite(minutes)) return "";
-    if (minutes < 60) return `${minutes}m`;
-    const hours = Math.floor(minutes / 60), remainder = minutes % 60;
-    return `${hours}h${remainder ? ` ${remainder}m` : ""}`;
+    // This computed countdown has no backing sensor. Let HA format its duration.
+    const display = {entity_id:"sensor.wiser_override_duration",state:String(minutes),
+      attributes:{device_class:"duration",unit_of_measurement:"min"}};
+    const native = hass?.formatEntityState?.(display);
+    if (native) return native;
+    // Preview contexts without HA formatters still use localized unit labels.
+    return new Intl.NumberFormat(languageFor(hass), {
+      style:"unit",unit:"minute",unitDisplay:"short",maximumFractionDigits:0,
+    }).format(minutes);
   };
   const boostMinutesRemaining = state => {
     if (!state?.attributes?.is_boosted) return null;
@@ -750,7 +756,7 @@
     if (!room || !isHeatingOverride(room)) return text(hass, "no_override");
     const end = overrideEnd(room);
     const endTime = end ? formatScheduleDateTime(hass,end) : undefined;
-    const remaining = formatDuration(overrideMinutes(room));
+    const remaining = formatDuration(overrideMinutes(room),hass);
     return endTime ? `${endTime}${remaining ? ` · ${text(hass, "remaining", {time:remaining})}` : ""}`
       : remaining ? text(hass, "remaining", {time:remaining}) : text(hass, "unavailable");
   };
@@ -2023,7 +2029,7 @@
       const allOffTitle = escape(text(this._hass,"turn_all_off",{devices:text(this._hass,"heating")}));
       const allOffAction = section => `<ha-button class="off${section ? " section-action" : ""}" data-action="all-off" size="m" appearance="filled" variant="danger" ${this._busy || !canOff ? "disabled" : ""} title="${allOffTitle}" aria-label="${allOffTitle}"><ha-icon slot="start" icon="mdi:power"></ha-icon><span class="action-label">${escape(text(this._hass,"all_off"))}</span></ha-button>`;
       const cancelOverridesTitle = escape(text(this._hass,"cancel_all_title"));
-      const cancelOverridesAction = section => boostedRooms.length ? "" : `<ha-button class="off cancel-overrides${section ? " section-action" : ""}" data-action="cancel-overrides" size="m" appearance="filled" variant="brand" ${this._busy || !canCancelOverrides ? "disabled" : ""} title="${cancelOverridesTitle}" aria-label="${cancelOverridesTitle}"><ha-icon slot="start" icon="mdi:restore"></ha-icon><span class="action-label">${escape(text(this._hass,"cancel_overrides"))}${overriddenRooms.length ? ` (${overriddenRooms.length})` : ""}</span></ha-button>`;
+      const cancelOverridesAction = section => boostedRooms.length ? "" : `<ha-button class="off cancel-overrides${section ? " section-action" : ""}" data-action="cancel-overrides" size="m" appearance="filled" variant="brand" ${this._busy || !canCancelOverrides ? "disabled" : ""} title="${cancelOverridesTitle}" aria-label="${cancelOverridesTitle}"><ha-icon slot="start" icon="mdi:restore"></ha-icon><span class="action-label">${escape(text(this._hass,"cancel_overrides"))}${overriddenRooms.length ? ` (${formatDisplayNumber(this._hass,overriddenRooms.length,0)})` : ""}</span></ha-button>`;
       const followScheduleTitle = escape(text(this._hass,"follow_schedule_title"));
       const followScheduleAction = section => `<ha-button class="off follow-schedule${section ? " section-action" : ""}" data-action="follow-schedule" size="m" appearance="filled" variant="brand" ${this._busy || !canFollowSchedule ? "disabled" : ""} title="${followScheduleTitle}" aria-label="${followScheduleTitle}"><ha-icon slot="start" icon="mdi:calendar-sync"></ha-icon><span class="action-label">${escape(text(this._hass,"follow_schedule"))}</span></ha-button>`;
       const boostTitle = escape(text(this._hass,"boost_all_title"));
@@ -2116,8 +2122,8 @@
         const state = text(this._hass, group.type === "heating" ? cooling && !heating ? "cooling" : cooling ? "heating_or_cooling" : "heating_action" : group.type === "shutters" ? "open" : "on").toLocaleLowerCase(languageFor(this._hass));
         const overrides = group.type === "heating" ? group.rooms.filter(isHeatingOverride) : [];
         const remaining = overrides.map(overrideMinutes).filter(Number.isFinite);
-        const overrideStatus = overrides.length ? ` · ${overrides.length} ${text(this._hass,`override_${overrides.length === 1 ? "one" : "other"}`)}${remaining.length ? ` · ${text(this._hass,"next_ends",{time:formatDuration(Math.min(...remaining))})}` : ""}` : "";
-        return `${text(this._hass,"group_status",{active,total,noun,state})}${overrideStatus}${unavailable ? ` · ${text(this._hass,"unavailable_count",{count:unavailable})}` : ""}`;
+        const overrideStatus = overrides.length ? ` · ${formatDisplayNumber(this._hass,overrides.length,0)} ${text(this._hass,`override_${overrides.length === 1 ? "one" : "other"}`)}${remaining.length ? ` · ${text(this._hass,"next_ends",{time:formatDuration(Math.min(...remaining),this._hass)})}` : ""}` : "";
+        return `${text(this._hass,"group_status",{active:formatDisplayNumber(this._hass,active,0),total:formatDisplayNumber(this._hass,total,0),noun,state})}${overrideStatus}${unavailable ? ` · ${text(this._hass,"unavailable_count",{count:formatDisplayNumber(this._hass,unavailable,0)})}` : ""}`;
       };
       const configuredTitle = String(this._config.title ?? text(this._hass,"wiser_controls")).trim();
       const title = this._config._panel_hide_title

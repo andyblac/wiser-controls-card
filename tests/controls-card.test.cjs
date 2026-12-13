@@ -126,7 +126,7 @@ test('cancel overrides action targets only eligible overridden heating rooms', a
   Object.assign(states['climate.lounge'].attributes, {is_override:true,next_schedule_datetime:new Date(Date.now() + 25 * 60000).toISOString(),preset_modes:['Cancel Overrides']});
   Object.assign(states['climate.offline'].attributes, {is_override:true,preset_modes:['Cancel Overrides']});
   card.setConfig({device_types:['heating']});
-  assert.match(card.shadowRoot.innerHTML, /2 overrides · next ends in 25m/);
+  assert.match(card.shadowRoot.innerHTML, /2 overrides · next ends in 25 min/);
   assert.match(card.shadowRoot.innerHTML, /data-action="boost-all"[^]*data-action="follow-schedule"[^]*?data-action="cancel-overrides"[^>]*appearance="filled"[^>]*>[^]*<span class="action-label">Cancel overrides \(2\)<\/span><\/ha-button>[^]*data-action="all-off"[^>]*appearance="filled"/);
   await card._cancelAllOverrides();
   assert.equal(calls.length, 2);
@@ -2445,7 +2445,7 @@ test('the header uses hub-reported boost minutes rather than rounding the end ti
   card.setConfig({entities:['climate.bedroom']});
   assert.equal(elements['wiser-boost-feature'],undefined);
   assert.equal(window.customCardFeatures.some(feature => feature.type === 'wiser-boost-feature'),false);
-  assert.match(card.shadowRoot.innerHTML,/next ends in 28m/);
+  assert.match(card.shadowRoot.innerHTML,/next ends in 28 min/);
   assert.match(card.shadowRoot.innerHTML,/<small>28 min<\/small>/);
   assert.doesNotMatch(card.shadowRoot.innerHTML,/29 min|29m/);
 });
@@ -3308,4 +3308,79 @@ test('stable active boost statuses use native HA labels and localized duration u
     assert.equal(options[0].label,`${language}: native boost · ${new Intl.NumberFormat(language,{style:'unit',unit:'minute',unitDisplay:'short',maximumFractionDigits:0}).format(42)}`);
     assert.equal(options[1].value,'boost_30m');
   }
+});
+
+test('override durations delegate to native HA duration states in every language',()=>{
+  const source=loadCardSource();
+  const start=source.indexOf('  const formatDuration =');
+  const end=source.indexOf('  const boostMinutesRemaining =',start);
+  const context={Intl,languageFor:hass=>hass.locale.language};
+  vm.runInNewContext(`${source.slice(start,end)}\nthis.formatDuration=formatDuration;`,context);
+  for(const language of ['da','de','en-GB','en-US','es','fi','fr','hu','nb','nl','pt','sv']){
+    const seen=[];
+    const hass={locale:{language},formatEntityState:state=>{
+      assert.equal(state.entity_id,'sensor.wiser_override_duration');
+      assert.equal(state.attributes.device_class,'duration');
+      assert.equal(state.attributes.unit_of_measurement,'min');
+      seen.push(state.state);
+      return `${language}: native duration ${state.state}`;
+    }};
+    for(const minutes of [0,28,60,90,180]){
+      assert.equal(context.formatDuration(minutes,hass),`${language}: native duration ${minutes}`);
+    }
+    assert.deepEqual(seen,['0','28','60','90','180']);
+    for(const missing of [null,undefined,NaN,Infinity])assert.equal(context.formatDuration(missing,hass),'');
+    delete hass.formatEntityState;
+    assert.equal(context.formatDuration(90,hass),new Intl.NumberFormat(language,{style:'unit',unit:'minute',unitDisplay:'short',maximumFractionDigits:0}).format(90));
+  }
+});
+
+test('summary counts and override status use native formatting in every language',()=>{
+  for(const language of ['da','de','en-GB','en-US','es','fi','fr','hu','nb','nl','pt','sv']){
+    const {card,states,window}=setup();
+    card.setConfig({device_types:['heating']});
+    const active=states['climate.bedroom'];
+    const boosted={...active,entity_id:'climate.boosted',attributes:{...active.attributes,is_boosted:true,boost_time_remaining:90}};
+    const offline=states['climate.offline'];
+    const rooms=[...Array(1000).fill(active),boosted,offline];
+    card._rooms=()=>rooms;
+    const original=JSON.stringify(boosted);
+    for(const numberFormat of ['language','decimal_comma','decimal_dot','space_comma','none']){
+      card._hass.locale={language,number_format:numberFormat};
+      const formatted=value=>`native:${numberFormat==='none'?value:new Intl.NumberFormat({decimal_comma:'de',decimal_dot:'en-US',space_comma:'fr'}[numberFormat]||language).format(value)}`;
+      const counts=[];
+      card._hass.formatEntityAttributeValue=(state,key,value)=>{
+        if(key==='reading'){counts.push(value);return formatted(value);}
+        return String(value??state.attributes[key]??'');
+      };
+      card._hass.formatEntityState=state=>state.attributes.device_class==='duration'?`native duration:${state.state}`:state.state;
+      card._render();
+      const markup=card.shadowRoot.innerHTML;
+      const text=(key,values)=>window.WiserRoomsLocalize.localize(card._hass,key,values);
+      assert.ok(markup.includes(formatted(1001)));
+      assert.ok(markup.includes(formatted(1002)));
+      assert.ok(markup.includes(`${formatted(1)} ${text('override_one')}`));
+      assert.ok(markup.includes(text('unavailable_count',{count:formatted(1)})));
+      assert.ok(markup.includes(text('next_ends',{time:'native duration:90'})));
+      assert.ok(counts.includes(1001)&&counts.includes(1002)&&counts.includes(1));
+      assert.equal(JSON.stringify(boosted),original);
+    }
+    boosted.attributes.is_boosted=false;
+    boosted.attributes.is_override=true;
+    card._render();
+    assert.ok(card.shadowRoot.innerHTML.includes(`${window.WiserRoomsLocalize.localize(card._hass,'cancel_overrides')} (native:1)`));
+  }
+});
+
+test('secondary override end status also uses native duration formatting',()=>{
+  const {card,states}=setup();
+  const room=states['climate.bedroom'];
+  Object.assign(room.attributes,{is_boosted:true,boost_time_remaining:90});
+  card._hass.formatEntityState=source=>source.attributes.device_class==='duration'?'native remaining duration':source.state;
+  card.setConfig({entities:[room.entity_id],device_options:{[room.entity_id]:{secondary_status:{state_content:['override_end_time']}}}});
+  const display={dataset:{secondaryStatus:room.entity_id,secondaryContent:'override_end_time'}};
+  card.shadowRoot.querySelectorAll=selector=>selector==='state-display[data-secondary-status]'?[display]:[];
+  card._syncNativeFeatures();
+  assert.ok(display.stateObj.attributes.override_end_time.includes('native remaining duration'));
+  assert.equal(room.attributes.boost_time_remaining,90);
 });
