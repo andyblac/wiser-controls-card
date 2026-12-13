@@ -1671,9 +1671,19 @@ class WiserRoomsPanel extends HTMLElement {
     const date = new Date(timestamp < 1e12 ? timestamp * 1000 : timestamp);
     if (Number.isNaN(date.getTime())) return undefined;
     if (date.getTime() <= Date.now()) return this._t("no_override");
-    const language = (this._hass.locale?.language || this._hass.language || "en-US").replaceAll("_","-");
+    // HA's timestamp formatter owns the user's time format and server/local timezone choice.
+    const display = {entity_id:"sensor.wiser_override_end",state:date.toISOString(),attributes:{device_class:"timestamp"}};
+    const native = this._hass.formatEntityState?.(display);
+    if (native && native !== display.state) return native;
+    // Keep an Intl fallback for preview contexts that do not provide HA formatters.
+    const locale = this._hass.locale || {};
+    const language = (locale.language || this._hass.language || "en-US").replaceAll("_","-");
+    const amPm = locale.time_format === "12" || (locale.time_format !== "24" && new Intl.DateTimeFormat(
+      locale.time_format === "system" ? undefined : language,{hour:"numeric"},
+    ).resolvedOptions().hour12 === true);
     return new Intl.DateTimeFormat(language,{
-      dateStyle:"short",timeStyle:"short",timeZone:this._hass.config?.time_zone,
+      dateStyle:"short",timeStyle:"short",hourCycle:amPm ? "h12" : "h23",
+      ...(locale.time_zone !== "local" && this._hass.config?.time_zone ? {timeZone:this._hass.config.time_zone} : {}),
     }).format(date);
   }
 

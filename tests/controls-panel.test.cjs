@@ -1059,3 +1059,24 @@ test("unknown climate readings are shown through HA instead of hidden or English
   assert.equal(rows.length,2);
   assert.ok(rows.every(row=>row[2]==="Inconnu"));
 });
+
+test('shutter override deadlines delegate to HA and respect time and timezone preferences in every language',()=>{
+  const panel=shutterDetailFixture();
+  const date=new Date('2099-01-01T00:30:00Z');
+  for(const language of ['da','de','en-GB','en-US','es','fi','fr','hu','nb','nl','pt','sv']){
+    for(const time_format of ['12','24'])for(const time_zone of ['server','local']){
+      panel._hass.locale={language,time_format,time_zone};
+      panel._hass.config.time_zone='Asia/Tokyo';
+      const options={dateStyle:'short',timeStyle:'short',hourCycle:time_format==='12'?'h12':'h23',...(time_zone==='server'?{timeZone:'Asia/Tokyo'}:{})};
+      const expected=new Intl.DateTimeFormat(language,options).format(date);
+      panel._hass.formatEntityState=state=>{
+        assert.equal(state.attributes.device_class,'timestamp');
+        assert.equal(state.state,date.toISOString());
+        return `native:${expected}`;
+      };
+      assert.equal(panel._shutterComfortOverrideUntil(date.getTime()),`native:${expected}`);
+      panel._hass.formatEntityState=undefined;
+      assert.equal(panel._shutterComfortOverrideUntil(date.getTime()/1000),expected);
+    }
+  }
+});
