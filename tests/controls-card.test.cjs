@@ -3248,3 +3248,46 @@ test('display numbers delegate to HA and schedule previews respect independent t
     }
   }
 });
+
+test('real power sensor readings use the original HA entity formatter in every language',()=>{
+  for(const language of ['da','de','en-GB','en-US','es','fi','fr','hu','nb','nl','pt','sv']){
+    const {card}=setup();
+    const device={entity_id:'switch.plug',state:'on',attributes:{}};
+    const sensor={entity_id:'sensor.plug_power',state:'1250.1234',attributes:{device_class:'power',unit_of_measurement:'W'}};
+    card._hass.locale={language};card._hass.states[sensor.entity_id]=sensor;
+    card._entries=[{entity_id:device.entity_id,device_id:'plug',config_entry_id:'hub'},{entity_id:sensor.entity_id,device_id:'plug',config_entry_id:'hub'}];
+    card._hass.formatEntityState=source=>{assert.equal(source,sensor);return `${language}: native power precision and unit`;};
+    assert.equal(card._powerReading(device),`${language}: native power precision and unit`);
+    assert.equal(sensor.state,'1250.1234');
+  }
+});
+test('temperature and power attributes pass their real source entity to HA in every language',()=>{
+  for(const language of ['da','de','en-GB','en-US','es','fi','fr','hu','nb','nl','pt','sv']){
+    const {card,states}=setup();const room=states['climate.bedroom'];
+    card._hass.locale={language};
+    card._hass.formatEntityAttributeValue=(source,key,value)=>{assert.equal(source,room);assert.equal(typeof value,'number');return `${language}: native ${key}`;};
+    for(const key of ['temperature','current_temperature','target_temp_low','target_temp_high']){
+      assert.equal(card._temperature(20.55,room,key),`${language}: native ${key}`);
+    }
+    assert.equal(card._temperature(20.55,room,'next_schedule_temp'),`${language}: native next_schedule_temp°C`);
+    assert.equal(card._formatPower(1250,'W',room,'power'),`${language}: native powerkW`);
+  }
+});
+
+test('light brightness and shutter positions use native attributes without changing control values in all languages',()=>{
+  for(const language of ['da','de','en-GB','en-US','es','fi','fr','hu','nb','nl','pt','sv']){
+    const {card}=setup();
+    const light={entity_id:'light.room',state:'on',attributes:{product_type:'Dimmer',brightness:128}};
+    const cover={entity_id:'cover.room',state:'open',attributes:{product_type:'Shutter',current_position:52.5}};
+    card._hass.locale={language};
+    card._hass.formatEntityAttributeValue=(source,key,value)=>{
+      if(key==='brightness'){assert.equal(source,light);assert.equal(value,128);return `${language}: native brightness`;}
+      if(key==='current_position'){assert.equal(source,cover);assert.equal(value,52.5);return `${language}: native position`;}
+      return String(value ?? source.attributes[key] ?? '');
+    };
+    assert.ok(card._renderPoweredDevice(light).includes(`${language}: native brightness`));
+    assert.ok(card._renderShutter(cover).includes(`${language}: native position`));
+    assert.equal(light.attributes.brightness,128);
+    assert.equal(cover.attributes.current_position,52.5);
+  }
+});
