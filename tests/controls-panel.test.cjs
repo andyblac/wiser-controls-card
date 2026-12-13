@@ -1201,3 +1201,18 @@ test('fallback button controls use native Press labels and retain their service 
     assert.equal(card.children[0].children[2].textContent,'Updated native press');
   }
 });
+
+test('Controls panel redraws its native heading after cold-start resources load',async()=>{
+  const panel=setup(),requests=[];
+  const hass={connection:{},states:{},locale:{language:'fr'},localize:()=>'',
+    loadFragmentTranslation:async fragment=>{
+      requests.push(['fragment',fragment]);return key=>key==='ui.panel.config.devices.entities.control'?'FROID CONTROLS':undefined;
+    },loadBackendTranslation:async category=>{requests.push([category]);return ()=>'';},
+  };
+  panel.hass=hass;
+  await panel._testWindow.WiserRoomsLocalize.ensureTranslations(hass);await Promise.resolve();
+  assert.equal(panel.shadowRoot.getElementById('panel-title').textContent,'FROID CONTROLS');
+  assert.equal(requests.length,4);
+  await panel._ensureEntityTranslations();
+  assert.equal(requests.length,4,'Device details reuse resources already loaded by the panel.');
+});

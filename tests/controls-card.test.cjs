@@ -158,7 +158,7 @@ test('boost all offers supported durations and becomes cancel all while rooms ar
   card.setConfig({device_types:['heating']});
   assert.match(card.shadowRoot.innerHTML, /class="off boost-all[^>]*variant="danger"/);
   card._click({target:{closest:() => ({dataset:{action:'boost-menu'},disabled:false})}});
-  assert.match(card.shadowRoot.innerHTML, /data-action="boost-all"[^]*data-boost-mode="Boost 30m"[^]*30 minutes[^]*data-boost-mode="Boost 3h"[^]*3 hours[^]*data-action="all-off"/);
+  assert.match(card.shadowRoot.innerHTML, /data-action="boost-all"[^]*data-boost-mode="Boost 30m"[^]*30 min[^]*data-boost-mode="Boost 3h"[^]*3 hr[^]*data-action="all-off"/);
   await card._boostAll('Boost 2h');
   assert.equal(calls.length, 2);
   assert.equal(calls.every(call => call[0] === 'climate' && call[1] === 'set_preset_mode' && call[2].preset_mode === 'Boost 2h'), true);
@@ -3121,9 +3121,9 @@ test('Hot Water boost menu labels timed OpenTherm options with temperature and d
   card.setConfig({device_types:['hot_water']});
   card._hotWaterBoostMenuOpen = true;
   card._render();
-  assert.match(card.shadowRoot.innerHTML, /data-boost-option="Guests">53°C · 23 minutes</);
+  assert.match(card.shadowRoot.innerHTML, /data-boost-option="Guests">53°C · 23 min</);
   assert.doesNotMatch(card.shadowRoot.innerHTML, /data-boost-option="Comfort"/);
-  assert.match(card.shadowRoot.innerHTML, /data-boost-option="Boost 30 Mins">45°C · 30 minutes</);
+  assert.match(card.shadowRoot.innerHTML, /data-boost-option="Boost 30 Mins">45°C · 30 min</);
   await card._boostHotWater(configured.entity_id, 'Comfort');
   await card._boostHotWater(configured.entity_id, 'Guests');
   await card._boostHotWater(fallback.entity_id, 'Boost 30 Mins');
@@ -3480,4 +3480,49 @@ test('state tooltips and default confirmation prompts use native HA translations
     assert.equal(calls.length,2);
     assert.equal(JSON.stringify(action),original);
   }
+});
+
+test('boost menus use native minute/hour formatting and preserve service values in every language',async()=>{
+  for(const language of ['da','de','en-GB','en-US','es','fi','fr','hu','nb','nl','pt','sv']){
+    const {card,states,calls}=setup();
+    card._hass.locale={language};
+    card._hass.formatEntityState=source=>source.attributes.device_class==='duration'
+      ? `${language}: native ${source.state} ${source.attributes.unit_of_measurement}`:source.state;
+    states['climate.bedroom'].attributes.preset_modes=['boost_30m','boost_1h','boost_2h','boost_3h'];
+    card.setConfig({entities:['climate.bedroom']});card._boostMenuOpen=true;card._render();
+    for(const [minutes,value,unit] of [[30,30,'min'],[60,1,'h'],[120,2,'h'],[180,3,'h'],[23,23,'min'],[90,90,'min']]){
+      assert.equal(card._boostDurationLabel(minutes),`${language}: native ${value} ${unit}`);
+    }
+    assert.ok(card.shadowRoot.innerHTML.includes(`${language}: native 30 min`));
+    assert.ok(card.shadowRoot.innerHTML.includes(`${language}: native 3 h`));
+    await card._boostAll('boost_1h');
+    assert.equal(calls.at(-1)[2].preset_mode,'boost_1h');
+    const water=addStoredHotWaterSwitch(card);card.setConfig({entities:[water.entity_id],device_types:['hot_water']});
+    const options=card._hotWaterBoostOptions(water);
+    assert.deepEqual(Array.from(options,item=>item.data.time_period),[30,60,120,180]);
+    assert.equal(options[1].label,`${language}: native 1 h`);
+    assert.equal(options[1].service,'boost_hotwater');
+  }
+});
+
+test('Controls card and editor redraw from shared cold-start native resources',async()=>{
+  const {card,Editor,context,window}=setup();
+  const originalGet=context.customElements.get;
+  class Tile {static async getConfigElement(){return {};}}
+  context.customElements.get=name=>['hui-card-features-editor','hui-card-features'].includes(name)?class{}:name==='hui-tile-card'?Tile:originalGet(name);
+  const requests=[];
+  const hass={...card._hass,connection:{},locale:{language:'fr'},localize:()=>'',
+    loadFragmentTranslation:async fragment=>{
+      requests.push(['fragment',fragment]);return key=>key==='ui.panel.config.devices.entities.control'?'FROID CONTROLS':undefined;
+    },loadBackendTranslation:async category=>{
+      requests.push([category]);return key=>key==='component.climate.entity_component._.state.heat'?'FROID HEATING':undefined;
+    },
+  };
+  const editor=new Editor();editor._entries=[];editor.setConfig({});
+  card.hass=hass;editor.hass=hass;
+  await window.WiserRoomsLocalize.ensureTranslations(hass);await Promise.resolve();
+  assert.equal(requests.length,4);
+  assert.equal(card._hass.localize('ui.panel.config.devices.entities.control'),'FROID CONTROLS');
+  assert.equal(editor._hass.localize('component.climate.entity_component._.state.heat'),'FROID HEATING');
+  assert.notEqual(card._hass,hass);assert.notEqual(editor._hass,hass);
 });

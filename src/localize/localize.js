@@ -98,9 +98,43 @@
     return "en-US";
   };
 
+  const translationLoads = new WeakMap();
+  const translationContexts = new WeakMap();
+  const translationContext = hass => hass.connection || translationContexts.get(hass) || hass;
+  const translationLanguage = hass => hass.locale?.language || hass.language || "en";
+  const ensureTranslations = hass => {
+    if (!hass?.loadFragmentTranslation && !hass?.loadBackendTranslation) return undefined;
+    const context = translationContext(hass);
+    let cache = translationLoads.get(context);
+    if (!cache) { cache = new Map(); translationLoads.set(context,cache); }
+    const language = translationLanguage(hass);
+    if (cache.get(language)?.promise) return cache.get(language).promise;
+    const entry = {localizers:[]};
+    cache.set(language,entry);
+    const fragments = [...new Set(Object.values(nativeKeys)
+      .map(key => /^ui\.panel\.([^.]+)\./.exec(key)?.[1])
+      .filter(fragment => fragment && fragment !== "app"))];
+    const requests = [];
+    if (hass.loadFragmentTranslation) requests.push(...fragments.map(fragment =>
+      Promise.resolve().then(() => hass.loadFragmentTranslation(fragment))));
+    if (hass.loadBackendTranslation) {
+      requests.push(Promise.resolve().then(() => hass.loadBackendTranslation("entity_component",
+        ["binary_sensor","switch","cover","select","sensor","climate","water_heater","light"])));
+      requests.push(Promise.resolve().then(() => hass.loadBackendTranslation("entity",["wiser"])));
+    }
+    entry.promise = Promise.all(requests).then(localizers => {
+      entry.localizers = localizers.filter(value => typeof value === "function");
+    }).catch(error => {
+      // Retry on a later HA update and retain the original English diagnostic.
+      console.error("Unable to load Home Assistant Controls translations",error);
+      entry.promise = undefined;
+    });
+    return entry.promise;
+  };
+
   const localize = (hass, key, values = {}) => {
     const nativeKey = nativeKeys[key];
-    const native = nativeKey && hass?.localize?.(nativeKey);
+    const native = nativeKey && nativeText(hass,nativeKey);
     const language = languageFor(hass);
     const fallback = languages[language]?.[key] || languages["en-US"]?.[key] || key;
     const value = nativeKey
@@ -109,9 +143,17 @@
     return value.replace(/\{(\w+)\}/g, (token, name) => String(values[name] ?? token));
   };
 
-  const nativeText = (hass, key, values) => {
-    const value = hass?.localize?.(key, values);
-    return value && value !== key ? value : "";
+  const nativeText = (hass, key, ...args) => {
+    const value = hass?.localize?.(key,...args);
+    if (value && value !== key) return value;
+    const entry = hass && translationLoads.get(translationContext(hass))?.get(translationLanguage(hass));
+    return entry?.localizers.map(lookup => lookup(key,...args)).find(text => text && text !== key) || "";
+  };
+  const withTranslations = hass => {
+    // Publish a fresh context so native children redraw before HA updates its localizer.
+    const translated = {...hass,localize:(key,...args) => nativeText(hass,key,...args)};
+    translationContexts.set(translated,translationContext(hass));
+    return translated;
   };
 
 
@@ -208,5 +250,5 @@
       || (value == null ? hass?.localize?.("state.default.unknown") : String(value));
   };
 
-  window.WiserRoomsLocalize = {languageFor, localize, attributeLabel, attributeValue, entityLabel, errorMessage};
+  window.WiserRoomsLocalize = {languageFor, localize, ensureTranslations, withTranslations, attributeLabel, attributeValue, entityLabel, errorMessage};
 })();

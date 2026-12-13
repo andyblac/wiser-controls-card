@@ -419,6 +419,16 @@
     }
     set hass(hass) {
       this._hass = hass;
+      const loading = ensureTranslations(hass);
+      if (loading && loading !== this._translationRequest) {
+        this._translationRequest = loading;
+        void loading.then(() => {
+          if (this._translationRequest !== loading || !this._hass) return;
+          this._hass = withTranslations(this._hass);
+          updateFeatureTranslations(this._hass);
+          this._render();
+        });
+      }
       updateFeatureTranslations(hass);
       if (!this._entries && !this._loading && !this._failed) this._discover();
       this._render();

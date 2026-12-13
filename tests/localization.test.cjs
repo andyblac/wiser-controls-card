@@ -202,3 +202,63 @@ test('details, States tab and serial labels use HA 2026.7-compatible resources i
     }
   }
 });
+
+test('cold native resources are shared across Controls hosts and resolved from loaded callbacks in every language',async()=>{
+  const {ensureTranslations,withTranslations,localize}=context.window.WiserRoomsLocalize;
+  for(const language of Object.keys(languages)){
+    for(const key of ['30_minutes','1_hour','2_hours','3_hours'])assert.ok(!Object.hasOwn(languages[language],key));
+    const values={
+      'ui.panel.config.devices.entities.control':`${language}: cold Controls`,
+      'ui.panel.lovelace.editor.card.generic.manual':`${language}: cold Manual`,
+      'component.climate.entity_component._.state.heat':`${language}: cold Heating`,
+      'component.wiser.entity.sensor.signal.state_attributes.serial_number.name':`${language}: cold serial`,
+    };
+    const calls=[];
+    const hass={connection:{},locale:{language},localize:()=>'',
+      loadFragmentTranslation:async fragment=>{
+        calls.push(['fragment',fragment]);return key=>key.startsWith(`ui.panel.${fragment}.`)?values[key]:undefined;
+      },loadBackendTranslation:async(category,domains)=>{
+        calls.push([category,...domains]);return key=>key.startsWith('component.')?values[key]:undefined;
+      },
+    };
+    assert.equal(localize(hass,'panel_title'),'');
+    const first=ensureTranslations(hass);
+    assert.equal(ensureTranslations({...hass}),first);
+    await first;
+    const updated=withTranslations(hass);
+    assert.equal(localize(updated,'panel_title'),`${language}: cold Controls`);
+    assert.equal(updated.localize('ui.panel.lovelace.editor.card.generic.manual'),`${language}: cold Manual`);
+    assert.equal(localize(updated,'heating'),`${language}: cold Heating`);
+    assert.equal(localize(updated,'panel_device_serial'),`${language}: cold serial`);
+    assert.equal(ensureTranslations(updated),first);
+    assert.equal(calls.length,4);
+    assert.deepEqual(calls.filter(call=>call[0]==='fragment').map(call=>call[1]).sort(),['config','lovelace']);
+  }
+  const preview={locale:{language:'fr'},localize:()=>'',loadFragmentTranslation:async()=>()=> 'Native preview'};
+  const pending=ensureTranslations(preview);await pending;
+  assert.equal(ensureTranslations(withTranslations(preview)),pending,'Preview contexts without a connection also share their original request.');
+});
+
+test('Controls translation loading retries failures, preserves English diagnostics and isolates language changes',async()=>{
+  const {ensureTranslations,localize}=context.window.WiserRoomsLocalize;
+  const diagnostics=[],previousConsole=context.console;
+  context.console={error:(...args)=>diagnostics.push(args)};
+  try{
+    let fail=true;
+    const original=new Error('English translation loading diagnostic');
+    const hass={connection:{},locale:{language:'fr'},localize:()=>'',loadFragmentTranslation:async()=>{
+      if(fail)throw original;return ()=> 'FR native label';
+    }};
+    await ensureTranslations(hass);
+    assert.equal(diagnostics.at(-1).at(-1),original);
+    assert.equal(original.message,'English translation loading diagnostic');
+    fail=false;await ensureTranslations(hass);assert.equal(localize(hass,'panel_title'),'FR native label');
+    const finishes=[];
+    const old={connection:{},locale:{language:'fr'},localize:()=>'',loadFragmentTranslation:()=>new Promise(resolve=>finishes.push(resolve))};
+    const pending=ensureTranslations(old);await Promise.resolve();
+    const current={...old,locale:{language:'de'},loadFragmentTranslation:async()=>()=> 'DE native label'};
+    await ensureTranslations(current);
+    finishes.forEach(resolve=>resolve(()=> 'FR stale label'));await pending;
+    assert.equal(localize(current,'panel_title'),'DE native label');
+  }finally{context.console=previousConsole;}
+});

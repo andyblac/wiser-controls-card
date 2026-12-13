@@ -969,6 +969,14 @@ class WiserRoomsPanel extends HTMLElement {
     const previousHass = this._hass;
     const scrollTop = this.scrollTop;
     this._hass = hass;
+    const loading = window.WiserRoomsLocalize.ensureTranslations(hass);
+    if (loading && loading !== this._translationRequest) {
+      this._translationRequest = loading;
+      void loading.then(() => {
+        if (this._translationRequest === loading && this._hass)
+          this.hass = window.WiserRoomsLocalize.withTranslations(this._hass);
+      });
+    }
     if (previousHass?.entities !== hass?.entities) {
       this._registryEntriesPromise = undefined;
       this._fullRegistryEntries = undefined;
@@ -1358,22 +1366,7 @@ class WiserRoomsPanel extends HTMLElement {
   }
 
   async _ensureEntityTranslations() {
-    const hass = this._hass;
-    if (typeof hass?.loadBackendTranslation !== "function") return;
-    const language = hass.locale?.language || hass.language;
-    if (this._entityTranslationLanguage === language && this._entityTranslationPromise) {
-      return this._entityTranslationPromise;
-    }
-    this._entityTranslationLanguage = language;
-    this._entityTranslationPromise = Promise.all([
-      ...["config", "lovelace"].map(fragment => hass.loadFragmentTranslation?.(fragment)),
-      hass.loadBackendTranslation("entity_component", ["binary_sensor", "switch", "cover", "select", "sensor", "climate", "water_heater", "light"]),
-      hass.loadBackendTranslation("entity", ["wiser"]),
-    ]).catch(() => {
-      // Keep local fallbacks usable and allow a retry after a connection failure.
-      if (this._entityTranslationLanguage === language) this._entityTranslationPromise = undefined;
-    });
-    return this._entityTranslationPromise;
+    return window.WiserRoomsLocalize.ensureTranslations(this._hass);
   }
 
   async _nativeCard(config) {

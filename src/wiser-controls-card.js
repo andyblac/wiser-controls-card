@@ -2,7 +2,7 @@
 (() => {
   const CARD_VERSION = "__WISER_CARD_VERSION__";
   console.info(`%c WISER-CONTROLS-CARD %c ${CARD_VERSION} `, "color:#000;background:#3dcd58;font-weight:bold;padding:2px 6px;border-radius:4px 0 0 4px;", "color:#3dcd58;background:#000;font-weight:bold;padding:2px 6px;border-radius:0 4px 4px 0;");
-  const {localize:text, languageFor, errorMessage} = window.WiserRoomsLocalize;
+  const {localize:text, languageFor, errorMessage, ensureTranslations, withTranslations} = window.WiserRoomsLocalize;
   const DEVICE_TYPES = ["heating", "hot_water", "shutters", "lights", "plugs"];
   const FEATURES = ["modes", "temperature", "advance"];
   const LEGACY_CONFIG_KEYS = {
@@ -39,9 +39,7 @@
   };
   const WISER_PRESET_MODES = Object.keys(WISER_PRESET_ALIASES);
   const BOOST_PRESET_MODES = ["boost_30m", "boost_1h", "boost_2h", "boost_3h"];
-  const BOOST_DURATIONS = [
-    [30, "30_minutes"], [60, "1_hour"], [120, "2_hours"], [180, "3_hours"],
-  ];
+  const BOOST_DURATIONS = [30,60,120,180];
   const presetKey = value => WISER_PRESET_MODES.find(key => key === value || WISER_PRESET_ALIASES[key].includes(value));
   const presetMode = (state, value) => {
     const key = presetKey(value);
@@ -453,17 +451,17 @@
     const end = overrideEnd(room);
     return end ? Math.max(0, Math.ceil((end.getTime() - Date.now()) / 60000)) : null;
   };
-  const formatDuration = (minutes, hass) => {
+  const formatDuration = (minutes, hass, unit = "min") => {
     if (!Number.isFinite(minutes)) return "";
-    // This computed countdown has no backing sensor. Let HA format its duration.
-    const display = {entity_id:"sensor.wiser_override_duration",state:String(minutes),
-      attributes:{device_class:"duration",unit_of_measurement:"min"}};
+    // Computed durations have no backing sensor; HA owns their display format.
+    const display = {entity_id:"sensor.wiser_override_duration",state:String(unit === "h" ? minutes / 60 : minutes),
+      attributes:{device_class:"duration",unit_of_measurement:unit}};
     const native = hass?.formatEntityState?.(display);
     if (native) return native;
     // Preview contexts without HA formatters still use localized unit labels.
     return new Intl.NumberFormat(languageFor(hass), {
-      style:"unit",unit:"minute",unitDisplay:"short",maximumFractionDigits:0,
-    }).format(minutes);
+      style:"unit",unit:unit === "h" ? "hour" : "minute",unitDisplay:"short",maximumFractionDigits:0,
+    }).format(unit === "h" ? minutes / 60 : minutes);
   };
   const boostMinutesRemaining = state => {
     if (!state?.attributes?.is_boosted) return null;
@@ -1022,6 +1020,16 @@
     getGridOptions() { return {columns: 9, min_columns: 9}; }
     set hass(hass) {
       this._hass = hass;
+      const loading = ensureTranslations(hass);
+      if (loading && loading !== this._translationRequest) {
+        this._translationRequest = loading;
+        void loading.then(() => {
+          if (this._translationRequest !== loading || !this._hass) return;
+          this._hass = withTranslations(this._hass);
+          updateFeatureTranslations(this._hass);
+          this._render();
+        });
+      }
       updateFeatureTranslations(hass);
       if (!this._nativeReady && !this._nativePending) {
         this._nativePending = true;
@@ -1644,21 +1652,17 @@
       this._error = await this._bulkFailureMessage(rooms, results, "climate.set_preset_mode");
       this._busy = false; this._render();
     }
+    _boostDurationLabel(minutes) {
+      return formatDuration(minutes,this._hass,minutes >= 60 && minutes % 60 === 0 ? "h" : "min");
+    }
     _hotWaterBoostOptions(room) {
       if (!available(room)) return [];
-      const durationLabel = minutes => {
-        const label = BOOST_DURATIONS.find(([duration]) => duration === minutes)?.[1];
-        if (label) return text(this._hass, label);
-        return new Intl.NumberFormat(languageFor(this._hass), {
-          style:"unit", unit:"minute", unitDisplay:"long",
-        }).format(minutes);
-      };
       if (isStoredHotWaterSwitch(room)) {
         const hub = this._entries?.find(entry => entry.entity_id === room.entity_id)?.config_entry_id;
         if (!hub) return [];
-        return BOOST_DURATIONS.map(([minutes]) => ({
+        return BOOST_DURATIONS.map(minutes => ({
           key:String(minutes),
-          label:durationLabel(minutes),
+          label:this._boostDurationLabel(minutes),
           domain:"wiser",
           service:"boost_hotwater",
           data:{hub,time_period:minutes},
@@ -1669,7 +1673,7 @@
       if (!Array.isArray(presets) || !Array.isArray(operations)) return [];
       return presets.filter(preset => Number.isInteger(preset?.duration_minutes)
         && preset.duration_minutes > 0 && operations.includes(preset.mode || preset.name)).map(preset => {
-        const duration = durationLabel(preset.duration_minutes);
+        const duration = this._boostDurationLabel(preset.duration_minutes);
         const value = this._hass.config?.unit_system?.temperature === "°F"
           ? preset.temperature * 1.8 + 32
           : preset.temperature;
@@ -2013,7 +2017,7 @@
       const boostedRooms = rooms.filter(room => deviceType(room) === "heating" && available(room) && room.attributes.is_boosted);
       const canCancelOverrides = overriddenRooms.some(room =>
         supportsPreset(room, "cancel_overrides"));
-      const boostModes = BOOST_DURATIONS.map(([, label], index) => [WISER_PRESET_ALIASES[BOOST_PRESET_MODES[index]][1], label]);
+      const boostModes = BOOST_DURATIONS.map((minutes, index) => [WISER_PRESET_ALIASES[BOOST_PRESET_MODES[index]][1], minutes]);
       const canBoostMode = mode => rooms.some(room => deviceType(room) === "heating" && available(room) && supportsPreset(room, mode));
       const canCancelBoosts = boostedRooms.some(room => supportsPreset(room, "cancel_overrides"));
       const boostRemaining = boostedRooms.map(overrideMinutes).filter(Number.isFinite);
@@ -2033,7 +2037,7 @@
       const cancelBoostsTitle = escape(text(this._hass,"cancel_all_boosts_title"));
       const boostAction = section => boostedRooms.length
         ? `<ha-button class="off cancel-all-boosts${section ? " section-action" : ""}" data-action="cancel-all-boosts" size="m" appearance="filled" variant="brand" ${this._busy || !canCancelBoosts ? "disabled" : ""} title="${cancelBoostsTitle}" aria-label="${cancelBoostsTitle}"><ha-icon slot="start" icon="mdi:fire-off"></ha-icon><span class="action-label"><span>${escape(text(this._hass,"cancel_all"))}</span>${boostCountdown ? `<small>${escape(boostCountdown)}</small>` : ""}</span></ha-button>`
-        : `<div class="boost-menu" data-action="boost-all"><ha-button class="off boost-all${section ? " section-action" : ""}" data-action="boost-menu" size="m" appearance="filled" variant="danger" ${this._busy || !boostModes.some(([mode]) => canBoostMode(mode)) ? "disabled" : ""} title="${boostTitle}" aria-label="${boostTitle}" aria-haspopup="menu" aria-expanded="${this._boostMenuOpen}"><ha-icon slot="start" icon="mdi:fire"></ha-icon><span class="action-label">${escape(text(this._hass,"boost_all"))}</span></ha-button>${this._boostMenuOpen ? `<div class="boost-options" role="menu">${boostModes.map(([mode,label]) => `<button role="menuitem" data-action="boost-duration" data-boost-mode="${mode}" ${canBoostMode(mode) ? "" : "disabled"}>${escape(text(this._hass,label))}</button>`).join("")}</div>` : ""}</div>`;
+        : `<div class="boost-menu" data-action="boost-all"><ha-button class="off boost-all${section ? " section-action" : ""}" data-action="boost-menu" size="m" appearance="filled" variant="danger" ${this._busy || !boostModes.some(([mode]) => canBoostMode(mode)) ? "disabled" : ""} title="${boostTitle}" aria-label="${boostTitle}" aria-haspopup="menu" aria-expanded="${this._boostMenuOpen}"><ha-icon slot="start" icon="mdi:fire"></ha-icon><span class="action-label">${escape(text(this._hass,"boost_all"))}</span></ha-button>${this._boostMenuOpen ? `<div class="boost-options" role="menu">${boostModes.map(([mode,minutes]) => `<button role="menuitem" data-action="boost-duration" data-boost-mode="${mode}" ${canBoostMode(mode) ? "" : "disabled"}>${escape(this._boostDurationLabel(minutes))}</button>`).join("")}</div>` : ""}</div>`;
       const heatingActions = section => this._headerControlsAllowed()
         ? `<div class="bulk-actions">${boostAction(section)}${followScheduleAction(section)}${cancelOverridesAction(section)}${allOffAction(section)}</div>` : "";
       const closeAllTitle = escape(text(this._hass,"close_all_title"));
