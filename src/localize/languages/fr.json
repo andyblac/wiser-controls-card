@@ -111,5 +111,7 @@
   "panel_feature_yaml_load_error": "Impossible de charger l’éditeur YAML de la fonctionnalité.",
   "panel_feature_editor_error": "Impossible d’ouvrir cet éditeur de fonctionnalité.",
   "panel_yaml_label": "Configuration YAML de {hub}",
-  "panel_preview_label": "Aperçu de la carte {hub}"
+  "panel_preview_label": "Aperçu de la carte {hub}",
+  "editor_move_device_left": "Déplacer l’appareil vers la gauche",
+  "editor_move_device_right": "Déplacer l’appareil vers la droite"
 }

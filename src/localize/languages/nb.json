@@ -111,5 +111,7 @@
   "panel_feature_yaml_load_error": "Kan ikke laste inn funksjonen YAML-editor.",
   "panel_feature_editor_error": "Kan ikke åpne denne funksjonsredigereren.",
   "panel_yaml_label": "{hub} YAML-konfigurasjon",
-  "panel_preview_label": "Forhåndsvisning av {hub}-kort"
+  "panel_preview_label": "Forhåndsvisning av {hub}-kort",
+  "editor_move_device_left": "Flytt enheten til venstre",
+  "editor_move_device_right": "Flytt enheten til høyre"
 }

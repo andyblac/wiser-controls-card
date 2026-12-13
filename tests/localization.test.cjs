@@ -285,3 +285,21 @@ test('copied Controls contexts use the current profile language before and after
     assert.equal(loads,2);
   }
 });
+
+
+test('visibility tooltips reuse HA labels without catalogue copies in every language',()=>{
+  const {localize}=context.window.WiserRoomsLocalize;
+  const keys={show:'ui.common.show',hide:'ui.common.hide',hidden:'ui.panel.config.entities.picker.status.hidden'};
+  for(const [language,catalogue] of Object.entries(languages)){
+    for(const [key,native] of Object.entries(keys)){
+      assert.equal(Object.hasOwn(catalogue,key),false);
+      assert.equal(localize({locale:{language},localize:requested=>requested===native?`${language}: native visibility`:undefined},key),`${language}: native visibility`);
+    }
+    const english=languages['en-US'];
+    for(const key of ['editor_move_device_left','editor_move_device_right']){
+      const label=localize({locale:{language}},key);
+      assert.ok(label && label!==key);
+      if(!language.startsWith('en'))assert.notEqual(label,english[key]);
+    }
+  }
+});

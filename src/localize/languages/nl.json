@@ -111,5 +111,7 @@
   "panel_feature_yaml_load_error": "Kan de functie-YAML-editor niet laden.",
   "panel_feature_editor_error": "Kan deze functie-editor niet openen.",
   "panel_yaml_label": "{hub} YAML-configuratie",
-  "panel_preview_label": "{hub}-kaartvoorbeeld"
+  "panel_preview_label": "{hub}-kaartvoorbeeld",
+  "editor_move_device_left": "Apparaat naar links verplaatsen",
+  "editor_move_device_right": "Apparaat naar rechts verplaatsen"
 }

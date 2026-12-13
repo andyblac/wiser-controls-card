@@ -111,5 +111,7 @@
   "panel_feature_yaml_load_error": "Unable to load the feature YAML editor.",
   "panel_feature_editor_error": "Unable to open this feature editor.",
   "panel_yaml_label": "{hub} YAML configuration",
-  "panel_preview_label": "{hub} card preview"
+  "panel_preview_label": "{hub} card preview",
+  "editor_move_device_left": "Move device left",
+  "editor_move_device_right": "Move device right"
 }

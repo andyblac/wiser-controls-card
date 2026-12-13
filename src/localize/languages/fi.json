@@ -111,5 +111,7 @@
   "panel_feature_yaml_load_error": "Ominaisuuden YAML-editoria ei voi ladata.",
   "panel_feature_editor_error": "Tätä ominaisuuseditoria ei voi avata.",
   "panel_yaml_label": "{hub} YAML-kokoonpano",
-  "panel_preview_label": "{hub}-kortin esikatselu"
+  "panel_preview_label": "{hub}-kortin esikatselu",
+  "editor_move_device_left": "Siirrä laitetta vasemmalle",
+  "editor_move_device_right": "Siirrä laitetta oikealle"
 }

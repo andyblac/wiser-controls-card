@@ -111,5 +111,7 @@
   "panel_feature_yaml_load_error": "Der YAML-Editor für die Funktion konnte nicht geladen werden.",
   "panel_feature_editor_error": "Dieser Funktionseditor konnte nicht geöffnet werden.",
   "panel_yaml_label": "YAML-Konfiguration für {hub}",
-  "panel_preview_label": "Kartenvorschau für {hub}"
+  "panel_preview_label": "Kartenvorschau für {hub}",
+  "editor_move_device_left": "Gerät nach links verschieben",
+  "editor_move_device_right": "Gerät nach rechts verschieben"
 }

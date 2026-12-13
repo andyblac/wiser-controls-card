@@ -1627,13 +1627,19 @@
       const hide = tools.querySelector?.('[data-action="hide"]');
       if (hide) {
         const shown = this._shown(this._selectedRoom);
-        hide.setAttribute("label", shown ? "Hide device" : "Show device");
+        hide.setAttribute("label", text(this._hass, shown ? "hide" : "show"));
         hide.querySelector?.("ha-icon")?.setAttribute("icon", `mdi:${shown ? "eye" : "eye-off"}`);
       }
       const left = tools.querySelector?.('[data-action="left"]');
       const right = tools.querySelector?.('[data-action="right"]');
-      if (left) left.disabled = index === 0;
-      if (right) right.disabled = index === typeRooms.length - 1;
+      if (left) {
+        left.setAttribute("label", text(this._hass, "editor_move_device_left"));
+        left.disabled = index === 0;
+      }
+      if (right) {
+        right.setAttribute("label", text(this._hass, "editor_move_device_right"));
+        right.disabled = index === typeRooms.length - 1;
+      }
     }
     _renderTabs(rooms) {
       if (!rooms.some((room) => room.entity_id === this._selectedRoom))
@@ -1678,10 +1684,16 @@
         rooms: tabRooms.filter((room) => deviceType(room) === roomType),
       })).filter((group) => group.rooms.length);
       const scrollPositions = this._tabScrollPositions();
+      const tabLabels = Object.fromEntries(
+        ["show", "hide", "hidden", "previous", "next", "editor_move_device_left", "editor_move_device_right"]
+          .map(key => [key, text(this._hass, key)]),
+      );
       const structureSignature = JSON.stringify([
         this.hideVisibilityControl === true,
+        tabLabels,
         groups.map((group) => [
           group.roomType,
+          text(this._hass, group.roomType),
           group.rooms.map((room) => [
             room.entity_id,
             tabNames.get(room.entity_id),
@@ -1703,7 +1715,7 @@
               const active = room.entity_id === this._selectedRoom;
               const hidden = !this._shown(room.entity_id);
               const name = tabNames.get(room.entity_id);
-              const label = `${name}${hidden ? " (hidden)" : ""}`;
+              const label = hidden && tabLabels.hidden ? `${name} (${tabLabels.hidden})` : name;
               return `<button type="button" role="tab" title="${escape(label)}" data-room="${escape(room.entity_id)}" aria-selected="${active}" tabindex="${active ? 0 : -1}" class="${active ? "active" : ""}${hidden ? " hidden-room" : ""}" aria-label="${escape(label)}">${escape(name)}</button>`;
             })
             .join(
@@ -1712,8 +1724,8 @@
             })
             .join("")}<div class="room-tools" hidden>
         ${this.hideVisibilityControl ? "" : '<ha-icon-button data-action="hide"><ha-icon></ha-icon></ha-icon-button>'}
-        <ha-icon-button data-action="left" label="Move left"><ha-icon icon="mdi:arrow-left"></ha-icon></ha-icon-button>
-        <ha-icon-button data-action="right" label="Move right"><ha-icon icon="mdi:arrow-right"></ha-icon></ha-icon-button>
+        <ha-icon-button data-action="left" label="${escape(tabLabels.editor_move_device_left)}"><ha-icon icon="mdi:arrow-left"></ha-icon></ha-icon-button>
+        <ha-icon-button data-action="right" label="${escape(tabLabels.editor_move_device_right)}"><ha-icon icon="mdi:arrow-right"></ha-icon></ha-icon-button>
       </div></div>`;
       const rebuilt = structureSignature !== this._individualTabsSignature;
       if (rebuilt) {

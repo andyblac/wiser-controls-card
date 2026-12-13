@@ -30,6 +30,8 @@
     turn_off:"ui.card.common.turn_off",
     all:"ui.components.selectors.automation_behavior.trigger.options.all.label",
     show:"ui.common.show",
+    hide:"ui.common.hide",
+    hidden:"ui.panel.config.entities.picker.status.hidden",
     name:"ui.common.name",
     unavailable:"state.default.unavailable",
     unknown:"state.default.unknown",

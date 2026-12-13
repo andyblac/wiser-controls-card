@@ -3526,3 +3526,39 @@ test('Controls card and editor redraw from shared cold-start native resources',a
   assert.equal(editor._hass.localize('component.climate.entity_component._.state.heat'),'FROID HEATING');
   assert.notEqual(card._hass,hass);assert.notEqual(editor._hass,hass);
 });
+
+
+test('device-tab actions and hidden indicators translate in every language and after native resources load',()=>{
+  const {card,Editor,window}=setup();
+  const editor=new Editor();editor._entries=card._entries;editor.setConfig({excluded_entities:['climate.bedroom']});
+  const buttons=Object.fromEntries(['hide','left','right'].map(action=>[action,{attributes:{},setAttribute(key,value){this.attributes[key]=value;},querySelector(){return {setAttribute(){}};}}]));
+  const tools={querySelector:selector=>buttons[/data-action="([^"]+)"/.exec(selector)?.[1]]};
+  const row={append(){}};
+  editor._tabs.querySelector=selector=>selector==='.room-tools'?tools:selector.startsWith('.room-tab-bar[')?row:null;
+  editor._tabs.querySelectorAll=()=>[];
+  const directory=path.resolve(__dirname,'../src/localize/languages');
+  for(const file of fs.readdirSync(directory)){
+    const language=file.slice(0,-5);
+    editor._config={excluded_entities:['climate.bedroom']};
+    editor._selectedRoom='climate.bedroom';
+    editor._hass={...card._hass,locale:{language},localize:key=>`${language}: ${key}`};
+    const rooms=editor._rooms();editor._renderTabs(rooms);
+    const text=key=>window.WiserRoomsLocalize.localize(editor._hass,key);
+    assert.equal(buttons.hide.attributes.label,`${language}: ui.common.show`);
+    assert.equal(buttons.left.attributes.label,text('editor_move_device_left'));
+    assert.equal(buttons.right.attributes.label,text('editor_move_device_right'));
+    assert.ok(editor._tabs.innerHTML.includes(`${language}: ui.panel.config.entities.picker.status.hidden`));
+    assert.ok(editor._tabs.innerHTML.includes(`label="${text('editor_move_device_right')}"`));
+    editor._config={};editor._renderTabs(rooms);
+    assert.equal(buttons.hide.attributes.label,`${language}: ui.common.hide`);
+  }
+  editor._config={excluded_entities:['climate.bedroom']};
+  editor._hass={...card._hass,locale:{language:'fr'},localize:()=>''};
+  const rooms=editor._rooms();editor._renderTabs(rooms);
+  const before=editor._individualTabsSignature;
+  editor._hass={...editor._hass,localize:key=>`FR native: ${key}`};
+  editor._renderTabs(rooms);
+  assert.notEqual(editor._individualTabsSignature,before);
+  assert.ok(editor._tabs.innerHTML.includes('FR native: ui.panel.config.entities.picker.status.hidden'));
+  assert.equal(buttons.hide.attributes.label,'FR native: ui.common.show');
+});

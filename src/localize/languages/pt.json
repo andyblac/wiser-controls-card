@@ -111,5 +111,7 @@
   "panel_feature_yaml_load_error": "Não foi possível carregar o editor YAML do recurso.",
   "panel_feature_editor_error": "Não foi possível abrir este editor de recursos.",
   "panel_yaml_label": "Configuração YAML {hub}",
-  "panel_preview_label": "Visualização do cartão {hub}"
+  "panel_preview_label": "Visualização do cartão {hub}",
+  "editor_move_device_left": "Mover dispositivo para a esquerda",
+  "editor_move_device_right": "Mover dispositivo para a direita"
 }

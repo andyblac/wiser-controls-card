@@ -111,5 +111,7 @@
   "panel_feature_yaml_load_error": "No se puede cargar la función editor YAML.",
   "panel_feature_editor_error": "No se puede abrir este editor de funciones.",
   "panel_yaml_label": "Configuración YAML {hub}",
-  "panel_preview_label": "Vista previa de la tarjeta {hub}"
+  "panel_preview_label": "Vista previa de la tarjeta {hub}",
+  "editor_move_device_left": "Mover dispositivo a la izquierda",
+  "editor_move_device_right": "Mover dispositivo a la derecha"
 }

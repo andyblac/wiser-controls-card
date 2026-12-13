@@ -111,5 +111,7 @@
   "panel_feature_yaml_load_error": "Nem sikerült betölteni a funkció YAML-szerkesztőjét.",
   "panel_feature_editor_error": "Nem sikerült megnyitni ennek a funkciónak a szerkesztőjét.",
   "panel_yaml_label": "{hub} YAML-konfigurációja",
-  "panel_preview_label": "{hub} kártyájának előnézete"
+  "panel_preview_label": "{hub} kártyájának előnézete",
+  "editor_move_device_left": "Eszköz mozgatása balra",
+  "editor_move_device_right": "Eszköz mozgatása jobbra"
 }
