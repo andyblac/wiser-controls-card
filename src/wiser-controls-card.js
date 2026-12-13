@@ -718,11 +718,31 @@
       return extendBoostPresetEditor(await originalGetConfigElement.apply(this,args));
     };
   })();
+  // HA 2026.7's numeric attribute formatter applies the user's number preferences.
+  // These are display-only values; entity data and service payloads remain numeric.
+  const formatDisplayNumber = (hass, value, precision = 2) => {
+    const number = Number(value.toFixed(precision));
+    const display = {entity_id:"sensor.wiser_display",state:String(number),attributes:{}};
+    return hass?.formatEntityAttributeValue?.(display,"reading",number)
+      ?? new Intl.NumberFormat(languageFor(hass), {maximumFractionDigits:precision}).format(number);
+  };
+  const formatScheduleDateTime = (hass, date) => {
+    const locale = hass?.locale || {};
+    const language = locale.language || hass?.language || "en";
+    const preference = locale.time_format;
+    const amPm = preference === "12" || (preference !== "24" && new Intl.DateTimeFormat(
+      preference === "system" ? undefined : language, {hour:"numeric"},
+    ).resolvedOptions().hour12 === true);
+    // Match HA's time preference and server/local timezone choice, with native Intl labels.
+    return new Intl.DateTimeFormat(language, {
+      weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:amPm ? "h12" : "h23",
+      ...(locale.time_zone === "server" && hass?.config?.time_zone ? {timeZone:hass.config.time_zone} : {}),
+    }).format(date);
+  };
   const overrideEndValue = (room, hass) => {
     if (!room || !isHeatingOverride(room)) return text(hass, "no_override");
     const end = overrideEnd(room);
-    const locale = hass?.locale?.language || hass?.language;
-    const endTime = end?.toLocaleString(locale, {weekday:"short",hour:"2-digit",minute:"2-digit"});
+    const endTime = end ? formatScheduleDateTime(hass,end) : undefined;
     const remaining = formatDuration(overrideMinutes(room));
     return endTime ? `${endTime}${remaining ? ` · ${text(hass, "remaining", {time:remaining})}` : ""}`
       : remaining ? text(hass, "remaining", {time:remaining}) : text(hass, "unavailable");
@@ -1194,7 +1214,7 @@
       );
     }
     _temperature(value) {
-      return typeof value === "number" && Number.isFinite(value) ? `${new Intl.NumberFormat(this._hass.locale?.language || this._hass.language, {maximumFractionDigits: 1}).format(value)}${this._hass.config?.unit_system?.temperature || "°C"}` : "—";
+      return typeof value === "number" && Number.isFinite(value) ? `${formatDisplayNumber(this._hass,value,1)}${this._hass.config?.unit_system?.temperature || "°C"}` : "—";
     }
     async _service(room, service, values, resume = false) {
       if (!available(room) || isShutter(room) || !this._rooms().some(r => r.entity_id === room.entity_id)) return;
@@ -1444,7 +1464,7 @@
       // Older integrations omit this field; absence does not mean unassigned.
       if (isStoredHotWaterSwitch(state) && !Object.hasOwn(attributes, "schedule_id")) return "";
       const date = attributes.next_schedule_datetime ? new Date(attributes.next_schedule_datetime) : null;
-      const time = date && Number.isFinite(date.getTime()) ? date.toLocaleString(this._hass.locale?.language || this._hass.language, {weekday:"short",hour:"2-digit",minute:"2-digit"}) : attributes.next_schedule_change;
+      const time = date && Number.isFinite(date.getTime()) ? formatScheduleDateTime(this._hass,date) : attributes.next_schedule_change;
       const nextState = this._hass.formatEntityAttributeValue?.(state,"next_schedule_state")
         ?? attributes.next_schedule_state ?? "";
       return attributes.schedule_id && time ? `${text(this._hass,"next")} ${time} · ${nextState}` : attributes.schedule_id ? attributes.schedule_name : text(this._hass,"no_schedule");
@@ -1457,10 +1477,7 @@
       const watts = normalizedUnit === "kw" ? numeric * 1000 : numeric;
       const useKilowatts = ["w", "kw"].includes(normalizedUnit) && Math.abs(watts) >= 1000;
       const displayed = useKilowatts ? watts / 1000 : numeric;
-      const formatted = displayed.toLocaleString(languageFor(this._hass), {
-        maximumFractionDigits: 2,
-        useGrouping: false,
-      });
+      const formatted = formatDisplayNumber(this._hass,displayed);
       return `${formatted}${useKilowatts ? "kW" : unit}`;
     }
     _powerReading(device) {
@@ -1528,7 +1545,7 @@
         : `${escape(current)}<small> ${escape(target)}</small>`;
       const nextDate = a.next_schedule_event ? new Date(a.next_schedule_event) : null;
       const nextTime = nextDate && Number.isFinite(nextDate.getTime())
-        ? nextDate.toLocaleString(this._hass.locale?.language || this._hass.language, {weekday:"short",hour:"2-digit",minute:"2-digit"}) : "";
+        ? formatScheduleDateTime(this._hass,nextDate) : "";
       const showSchedule = options.show_next_schedule !== false;
       const nextDetail = showSchedule && (state.state.toLowerCase() === "auto" || a.is_boosted) && nextTime
         ? `${nextTime}${Number.isFinite(a.next_schedule_temp) ? ` · ${this._temperature(a.next_schedule_temp)}` : ""}` : "";
@@ -2965,7 +2982,7 @@
         const scheduled = Boolean(a.schedule_id);
         const icon = !available(room) ? "mdi:alert-circle-outline" : room.state === "off" ? "mdi:power" : heating ? "mdi:radiator" : cooling ? "mdi:snowflake" : "mdi:radiator-disabled";
         const nextDate = a.next_schedule_datetime ? new Date(a.next_schedule_datetime) : null;
-        const nextTime = nextDate && Number.isFinite(nextDate.getTime()) ? nextDate.toLocaleString(this._hass.locale?.language || this._hass.language, {weekday:"short",hour:"2-digit",minute:"2-digit"}) : a.next_schedule_change;
+        const nextTime = nextDate && Number.isFinite(nextDate.getTime()) ? formatScheduleDateTime(this._hass,nextDate) : a.next_schedule_change;
         const nextDetail = room.state === "auto" && scheduled && nextTime ? `${nextTime} · ${this._temperature(a.next_schedule_temp)}` : "";
         const next = room.state !== "auto" ? "" : nextDetail ? `${text(this._hass,"next")} ${nextDetail}` : scheduled ? a.schedule_name : text(this._hass,"no_schedule");
         const nextMarkup = nextDetail ? `<ha-icon icon="mdi:calendar-clock"></ha-icon><span>${escape(nextDetail)}</span>` : escape(next);

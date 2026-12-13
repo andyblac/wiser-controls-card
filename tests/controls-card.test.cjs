@@ -3225,3 +3225,26 @@ test('bulk failure messages use HA translations for every language and omit succ
     assert.equal(await card._bulkFailureMessage(targets,[{status:'fulfilled'},{status:'fulfilled'}],'climate.set_temperature',target=>target.room),'');
   }
 });
+
+test('display numbers delegate to HA and schedule previews respect independent time preferences in all languages',()=>{
+  const {card}=setup();
+  const date=new Date('2026-12-13T22:05:00Z');
+  for(const language of ['da','de','en-GB','en-US','es','fi','fr','hu','nb','nl','pt','sv']){
+    card._hass.locale={language,number_format:'decimal_comma',time_format:'12',time_zone:'server'};
+    card._hass.config.time_zone='UTC';
+    const seen=[];
+    card._hass.formatEntityAttributeValue=(state,attribute,value)=>{
+      if(attribute!=='reading')return String(value ?? state.attributes[attribute]);
+      seen.push(value);assert.equal(typeof value,'number');
+      return `native:${value}`;
+    };
+    assert.equal(card._formatPower(1250),'native:1.25kW');
+    assert.equal(card._temperature(20.55),'native:20.6°C');
+    assert.deepEqual(seen,[1.25,20.6]);
+    for(const [preference,cycle] of [['12','h12'],['24','h23'],['language',new Intl.DateTimeFormat(language,{hour:'numeric'}).resolvedOptions().hour12?'h12':'h23']]){
+      card._hass.locale.time_format=preference;
+      const state={entity_id:'climate.test',attributes:{schedule_id:1,next_schedule_datetime:date.toISOString(),next_schedule_state:17}};
+      assert.ok(card._deviceSchedule(state).includes(new Intl.DateTimeFormat(language,{weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:cycle,timeZone:'UTC'}).format(date)));
+    }
+  }
+});
