@@ -7,6 +7,8 @@
   "boost": "Gyorsfelfűtés",
   "show_boost_remaining": "Hátralévő rásegítési idő megjelenítése",
   "temperature_status": "Hőmérséklet állapotának megjelenítése",
+  "temperature_status_focus": "Hőmérséklet-állapot kiemelése",
+  "temperature_both": "Mindkettő",
   "external_temperature_source": "Külső hőmérséklet-érzékelő: {name}",
   "external_temperature_unavailable": "A külső hőmérséklet-érzékelő nem érhető el vagy az értéke elavult: {name}",
   "compare_temperature_history": "Hőmérsékleti előzmények összehasonlítása",

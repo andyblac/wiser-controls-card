@@ -382,15 +382,66 @@ test('temperature status editor preserves hidden legacy readings and removes the
   editor._entries = card._entries;
   editor.setConfig({device_options:{'climate.bedroom':{show_temperatures:false,temperature_focus:'target'}}});
   editor._selectRoom('climate.bedroom');
-  assert.equal(editor._roomForm.data.temperature_focus,'none');
+  assert.equal(editor._roomForm.data.temperature_status,'none');
+  assert.equal(editor._roomForm.data.temperature_focus,'target');
   const schema = JSON.stringify(editor._roomForm.schema[0]);
   assert.doesNotMatch(schema,/"name":"show_temperatures"/);
-  editor._roomForm.listeners['value-changed']({stopPropagation(){},detail:{value:{...editor._roomForm.data,temperature_focus:'current_only'}}});
+  editor._roomForm.listeners['value-changed']({stopPropagation(){},detail:{value:{...editor._roomForm.data,temperature_status:'current'}}});
   const options = editor.lastEvent.detail.config.device_options['climate.bedroom'];
-  assert.equal(options.temperature_focus,'current_only');
+  assert.equal(options.temperature_status,'current');
+  assert.equal(options.temperature_focus,'target');
   assert.equal(options.show_temperatures,undefined);
   card.setConfig(editor.lastEvent.detail.config);
   assert.doesNotMatch(card._contentClass(options),/hide-temps/);
+});
+
+test('temperature visibility and focus are independent for climate and hot water', () => {
+  const {card,states} = setup();
+  const water = addHotWater(card);
+  const readings = html => html.match(/<div class="temps"[^>]*>([\s\S]*?)<\/div>/)?.[1];
+  for (const state of [states['climate.bedroom'],water]) {
+    const id = state.entity_id;
+    for (const focus of ['current','target']) {
+      for (const visibility of ['current','target','both','none']) {
+        card.setConfig({entities:[id],device_options:{[id]:{temperature_status:visibility,temperature_focus:focus}}});
+        const reading = readings(card.shadowRoot.innerHTML);
+        if (visibility === 'current') assert.equal(reading,`${state.attributes.current_temperature}°C`);
+        else if (visibility === 'target') assert.equal(reading,`${state.attributes.temperature}°C`);
+        else if (visibility === 'none') assert.match(card.shadowRoot.innerHTML,/class="top[^\"]*hide-temps/);
+        else if (focus === 'target') assert.match(reading,/^<small>/);
+        else assert.match(reading,/°C<small> /);
+      }
+    }
+  }
+  Object.assign(states['climate.bedroom'].attributes,{is_passive:true,target_temp_low:18,target_temp_high:22});
+  card.setConfig({entities:['climate.bedroom'],temperature_status:'current',temperature_focus:'target'});
+  assert.match(card.shadowRoot.innerHTML,/passive-header[^\"]*current-only/);
+  assert.doesNotMatch(card.shadowRoot.innerHTML,/class="top[^\"]*passive-header[^\"]*target-focus/);
+  card.setConfig({entities:['climate.bedroom'],temperature_status:'target',temperature_focus:'current'});
+  assert.match(card.shadowRoot.innerHTML,/passive-header[^\"]*target-focus[^\"]*target-only/);
+  card.setConfig({entities:['climate.bedroom'],temperature_status:'none'});
+  assert.match(card.shadowRoot.innerHTML,/passive-header[^\"]*hide-temps/);
+  assert.throws(() => card.setConfig({temperature_status:'invalid'}), /temperature visibility/);
+  assert.throws(() => card.setConfig({device_options:{'climate.bedroom':{temperature_status:'invalid'}}}), /temperature visibility/);
+});
+
+test('split temperature settings retain legacy choices and work in master mode', () => {
+  const {card,Editor} = setup();
+  const editor = new Editor(); editor._hass = card._hass; editor._entries = card._entries;
+  for (const [legacy,visibility,focus] of [['current_only','current','current'],['current','both','current'],['target','both','target'],['none','none','current']]) {
+    editor.setConfig({device_options:{'climate.bedroom':{temperature_focus:legacy}}});
+    editor._selectRoom('climate.bedroom');
+    assert.equal(editor._roomForm.data.temperature_status,visibility);
+    assert.equal(editor._roomForm.data.temperature_focus,focus);
+  }
+  editor.setConfig({device_configuration:'master',master_options_by_type:{heating:{temperature_focus:'current_only'}}});
+  editor._selectRoom('climate.bedroom');
+  editor._roomForm.listeners['value-changed']({stopPropagation(){},detail:{value:{...editor._roomForm.data,temperature_status:'both',temperature_focus:'target'}}});
+  const config = editor.lastEvent.detail.config;
+  assert.equal(config.master_options_by_type.heating.temperature_status,'both');
+  assert.equal(config.master_options_by_type.heating.temperature_focus,'target');
+  card.setConfig(config);
+  assert.match(card.shadowRoot.innerHTML,/<div class="temps"[^>]*><small>20°C<\/small> 21°C/);
 });
 
 test('target controls use the manual colour and keep passive overrides independent', async () => {
@@ -2580,7 +2631,7 @@ test('Content options persist per room and change header rendering', () => {
   const {card, Editor} = setup();
   const editor = new Editor(); editor._hass = card._hass; editor._entries = card._entries;
   editor.setConfig({}); editor._selectRoom('climate.bedroom');
-  editor._roomForm.listeners['value-changed']({stopPropagation(){}, detail:{value:{...editor._roomForm.data,name:'Bedroom custom',icon:'mdi:bed',color:'blue',hide_state:true,temperature_focus:'none',show_next_schedule:false,show_heating_glow:true,state_content:['current_temperature']}}});
+  editor._roomForm.listeners['value-changed']({stopPropagation(){}, detail:{value:{...editor._roomForm.data,name:'Bedroom custom',icon:'mdi:bed',color:'blue',hide_state:true,temperature_status:'none',show_next_schedule:false,show_heating_glow:true,state_content:['current_temperature']}}});
   const config = editor.lastEvent.detail.config;
   card.setConfig(config);
   assert.match(card.shadowRoot.innerHTML, /Bedroom custom/);
@@ -2689,14 +2740,16 @@ test('Content supports native composed names and omits the entity-picture option
   const displayGroupIndex = contentSchema.findIndex(item => item.column_min_width === '180px');
   const displayGroups = contentSchema.slice(displayGroupIndex,-1);
   assert.equal(displayGroupIndex, iconColorIndex + 1);
-  assert.equal(displayGroups.map(group => group.schema.map(item => item.name).join(',')).join('|'), 'temperature_focus|show_next_schedule|show_heating_glow|hide_state');
-  assert.equal(displayGroups[2].schema[0].label,'Show heating background glow');
-  assert.equal(displayGroups[3].schema[0].label,'Hide state');
+  assert.equal(displayGroups.map(group => group.schema.map(item => item.name).join(',')).join('|'), 'temperature_status|temperature_focus|show_next_schedule|show_heating_glow|hide_state');
+  assert.equal(displayGroups[3].schema[0].label,'Show heating background glow');
+  assert.equal(displayGroups[4].schema[0].label,'Hide state');
   const temperatureFocus = displayGroups[0].schema[0];
   assert.equal(Object.keys(temperatureFocus.selector)[0], 'button_toggle');
   assert.equal(temperatureFocus.label, 'Show temperature status');
   assert.equal(temperatureFocus.visible, undefined);
-  assert.equal(temperatureFocus.selector.button_toggle.options.map(option => option.label).join(','), 'Current only,Current,Target,None');
+  assert.equal(temperatureFocus.selector.button_toggle.options.map(option => option.label).join(','), 'Current,Target,Both,None');
+  assert.equal(displayGroups[1].schema[0].label, 'Temperature status focus');
+  assert.equal(displayGroups[1].schema[0].selector.button_toggle.options.map(option => option.value).join(','), 'current,target');
   assert.equal(contentSchema.at(-1).name, 'state_content');
   assert.match(loadCardSource(), /ha-form\.room-options\{[^}]*--ha-space-6:var\(--ha-space-1,4px\)/);
 });

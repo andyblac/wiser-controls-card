@@ -252,7 +252,7 @@
       // click so layout is reapplied after their hidden content becomes visible.
       this._roomForm.addEventListener("click", () => this._scheduleContentLayout(), true);
       this._roomForm.computeLabel = (schema) => {
-        if (schema.name === "temperature_focus") return schema.label;
+        if (["temperature_status", "temperature_focus"].includes(schema.name)) return schema.label;
         const scope = [
           "color",
           "icon_tap_action",
@@ -278,6 +278,7 @@
           "color",
           "hide_state",
           "state_content",
+          "temperature_status",
           "temperature_focus",
           "show_temperatures",
           "show_next_schedule",
@@ -291,7 +292,7 @@
         ]) {
           if (Object.hasOwn(value, key)) options[key] = value[key];
         }
-        if (Object.hasOwn(value,"temperature_focus") && /^(climate|water_heater)\./.test(this._selectedRoom || "")) {
+        if (Object.hasOwn(value,"temperature_status") && /^(climate|water_heater)\./.test(this._selectedRoom || "")) {
           options.show_temperatures = undefined;
         }
         Object.assign(options, this._secondaryStatusOptions(value));
@@ -785,21 +786,29 @@
           },
         },
       };
-      const temperatureFocusSchema = {
-        name: "temperature_focus",
+      const temperatureStatusSchema = {
+        name: "temperature_status",
         label: text(this._hass,"temperature_status"),
         selector: {
           button_toggle: {
             options: [
-              { value: "current_only", label: text(this._hass, "current_only") },
               { value: "current", label: text(this._hass, "temperature_current") },
               { value: "target", label: text(this._hass, "target") },
+              { value: "both", label: text(this._hass, "temperature_both") },
               { value: "none", label: text(this._hass, "temperature_none") },
             ],
           },
         },
       };
-      const schema = [...appearanceSchema, roomTypeSchema, temperatureFocusSchema];
+      const temperatureFocusSchema = {
+        name: "temperature_focus",
+        label: text(this._hass, "temperature_status_focus"),
+        selector: {button_toggle: {options: [
+          {value: "current", label: text(this._hass, "temperature_current")},
+          {value: "target", label: text(this._hass, "target")},
+        ]}},
+      };
+      const schema = [...appearanceSchema, roomTypeSchema, temperatureStatusSchema, temperatureFocusSchema];
       // Retain the form schema during state updates so edits keep their focus.
       const signature = JSON.stringify(schema);
       if (signature !== this._schemaSignature) {
@@ -974,7 +983,7 @@
           ],
         },
       ];
-      const primaryContentFields = temperatureDevice ? [temperatureFocusSchema] : [
+      const primaryContentFields = temperatureDevice ? [temperatureStatusSchema] : [
         {
           name: "show_temperatures",
           label: metricLabel,
@@ -984,6 +993,7 @@
 
       const contentRows = [
         primaryContentFields,
+        ...(temperatureDevice ? [[temperatureFocusSchema]] : []),
 
         [
           {
@@ -1157,7 +1167,8 @@
         color: selectedOptions.color || "state",
         hide_state: selectedOptions.hide_state ?? false,
         state_content: selectedOptions.state_content ?? [heating ? "hvac_action" : "state"],
-        temperature_focus: temperatureStatus(selectedOptions),
+        temperature_status: temperatureVisibility(selectedOptions),
+        temperature_focus: temperatureFocus(selectedOptions),
         ...(temperatureDevice ? {} : {show_temperatures:selectedOptions.show_temperatures ?? true}),
         show_next_schedule: selectedOptions.show_next_schedule ?? true,
         secondary_status_content: secondaryStatus

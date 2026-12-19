@@ -7,6 +7,8 @@
   "boost": "Boost",
   "show_boost_remaining": "Vis resterende boosttid",
   "temperature_status": "Vis temperaturstatus",
+  "temperature_status_focus": "Temperaturstatusfokus",
+  "temperature_both": "Begge",
   "external_temperature_source": "Ekstern temperatursensor: {name}",
   "external_temperature_unavailable": "Ekstern temperatursensor utilgængelig eller forældet: {name}",
   "compare_temperature_history": "Sammenlign temperaturhistorik",

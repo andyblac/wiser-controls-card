@@ -7,6 +7,8 @@
   "boost": "Boost",
   "show_boost_remaining": "Afficher le temps de boost restant",
   "temperature_status": "Afficher l’état de la température",
+  "temperature_status_focus": "Priorité de l’affichage de température",
+  "temperature_both": "Les deux",
   "external_temperature_source": "Capteur de température externe : {name}",
   "external_temperature_unavailable": "Capteur de température externe indisponible ou valeur périmée : {name}",
   "compare_temperature_history": "Comparer l’historique des températures",

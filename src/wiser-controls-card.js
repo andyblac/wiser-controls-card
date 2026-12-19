@@ -15,12 +15,12 @@
   };
   const CARD_CONFIG_ORDER = [
     "type", "title", "device_columns", "mobile_device_columns", "admin_only_header_controls", "header_button_style", "hubs", "hub_configs", "split_hubs", "device_types", "split_heating_channels", "entities", "excluded_entities", "device_order",
-    "temperature_focus", "device_configuration", "master_options_by_type", "device_options",
+    "temperature_status", "temperature_focus", "device_configuration", "master_options_by_type", "device_options",
     "secondary_status", "features", "tap_action", "hold_action", "double_tap_action",
     "icon_tap_action", "icon_hold_action", "icon_double_tap_action", "grid_options",
   ];
   const ROOM_CONFIG_ORDER = [
-    "name", "icon", "color", "show_entity_picture", "hide_state", "state_content", "temperature_focus",
+    "name", "icon", "color", "show_entity_picture", "hide_state", "state_content", "temperature_status", "temperature_focus",
     "show_temperatures", "show_next_schedule", "show_heating_glow", "secondary_status", "features_position", "features",
     "tap_action", "hold_action", "double_tap_action", "icon_tap_action", "icon_hold_action", "icon_double_tap_action",
   ];
@@ -166,7 +166,21 @@
   const typeForEntity = id => id?.startsWith("water_heater.") ? "hot_water" : id?.startsWith("cover.") ? "shutters" : id?.startsWith("light.") ? "lights" : id?.startsWith("switch.") ? "plugs" : "heating";
   const masterOptions = (config, id) => config.master_options_by_type?.[typeForEntity(id)];
   const roomConfig = (config, id) => ({...config, ...(masterMode(config) ? masterOptions(config, id) : config.device_options?.[id])});
-  const temperatureStatus = options => options.show_temperatures === false ? "none" : options.temperature_focus || "current";
+  const temperatureVisibility = options => options.temperature_status || (options.show_temperatures === false
+    ? "none" : options.temperature_focus === "current_only" ? "current" : options.temperature_focus === "none" ? "none" : "both");
+  const temperatureFocus = options => options.temperature_focus === "target" ? "target" : "current";
+  const temperatureStatus = options => {
+    const visibility = temperatureVisibility(options);
+    return visibility === "both" ? temperatureFocus(options) : visibility === "none" ? "none" : `${visibility}_only`;
+  };
+  const temperatureReading = (options, current, target) => {
+    const visibility = temperatureVisibility(options);
+    if (visibility === "current") return escape(current);
+    if (visibility === "target") return escape(target);
+    return temperatureFocus(options) === "target"
+      ? `<small>${escape(current)}</small> ${escape(target)}`
+      : `${escape(current)}<small> ${escape(target)}</small>`;
+  };
   const heatingGlow = options => options.show_heating_glow === true ? "low" : ["low", "high"].includes(options.show_heating_glow) ? options.show_heating_glow : "off";
   const isNativeFeatureList = value => Array.isArray(value) && value.every(feature => feature && typeof feature === "object" && !Array.isArray(feature));
   const uniqueNativeFeatures = list => list.filter((feature, index) =>
@@ -996,6 +1010,7 @@
       }
       if (config.device_types !== undefined && (!Array.isArray(config.device_types) || !config.device_types.length || new Set(config.device_types).size !== config.device_types.length || config.device_types.some(type => !DEVICE_TYPES.includes(type)))) throw new Error("device_types must contain one or more unique supported device types");
       if (config.split_heating_channels !== undefined && typeof config.split_heating_channels !== "boolean") throw new Error("split_heating_channels must be true or false");
+      if (config.temperature_status !== undefined && !["current", "target", "both", "none"].includes(config.temperature_status)) throw new Error("Invalid temperature visibility");
       if (config.temperature_focus !== undefined && !["current_only", "current", "target", "none"].includes(config.temperature_focus)) throw new Error("Invalid temperature status");
       if (config.features !== undefined && !validNativeFeatures(config.features)) throw new Error("features must contain native feature objects");
       if (config.device_options !== undefined) {
@@ -1004,6 +1019,7 @@
           if (!/^(climate|cover|light|switch|water_heater)\./.test(id) || !options || typeof options !== "object" || Array.isArray(options)) throw new Error("Invalid room options");
           if (options.features !== undefined && !validNativeFeatures(options.features)) throw new Error("Invalid room features");
           if (options.features_position !== undefined && !["bottom", "inline"].includes(options.features_position)) throw new Error("Invalid room features_position");
+          if (options.temperature_status !== undefined && !["current", "target", "both", "none"].includes(options.temperature_status)) throw new Error("Invalid room temperature visibility");
           if (options.temperature_focus !== undefined && !["current_only", "current", "target", "none"].includes(options.temperature_focus)) throw new Error("Invalid room temperature status");
           for (const key of ["tap_action","icon_tap_action","hold_action","icon_hold_action","double_tap_action","icon_double_tap_action"]) if (options[key] !== undefined && !validAction(options[key])) throw new Error(`Invalid room ${key}`);
         }
@@ -1178,7 +1194,7 @@
     }
     _contentClass(options) {
       const status = temperatureStatus(options);
-      return `${options.hide_state ? "hide-status" : ""} ${status === "none" ? "hide-temps" : ""} ${status === "current_only" ? "current-only" : ""} ${options.show_next_schedule === false ? "hide-next" : ""}`;
+      return `${options.hide_state ? "hide-status" : ""} ${status === "none" ? "hide-temps" : ""} ${status === "current_only" ? "current-only" : status === "target_only" ? "target-only" : ""} ${options.show_next_schedule === false ? "hide-next" : ""}`;
     }
     _contentIcon(room, fallback) {
       const options = roomConfig(this._config, room.entity_id);
@@ -1566,9 +1582,7 @@
       const active = available(state) && state.state !== "off";
       const target = this._temperature(a.temperature,state,"temperature");
       const current = this._temperature(a.current_temperature,state,"current_temperature");
-      const reading = temperatureStatus(options) === "current_only" ? escape(current) : options.temperature_focus === "target"
-        ? `<small>${escape(current)}</small> ${escape(target)}`
-        : `${escape(current)}<small> ${escape(target)}</small>`;
+      const reading = temperatureReading(options, current, target);
       const nextDate = a.next_schedule_event ? new Date(a.next_schedule_event) : null;
       const nextTime = nextDate && Number.isFinite(nextDate.getTime())
         ? formatScheduleDateTime(this._hass,nextDate) : "";
@@ -2933,6 +2947,10 @@
           visibility:hidden;
           pointer-events:none
         }
+        .passive-header.target-only .temps {
+          visibility:hidden;
+          pointer-events:none
+        }
         .passive-header.hide-status .secondary-primary-line>.status {
           display:block;
           visibility:hidden
@@ -3010,13 +3028,11 @@
         const nextMarkup = nextDetail ? `<ha-icon icon="mdi:calendar-clock"></ha-icon><span>${escape(nextDetail)}</span>` : escape(next);
         const stateColor = this._nativeStateColor(room);
         const secondary = this._secondaryMarkup(room);
-        const temperatureMarkup = temperatureStatus(options) === "current_only" ? escape(this._temperature(a.current_temperature,room,"current_temperature")) : options.temperature_focus === "target"
-          ? `<small>${escape(this._temperature(a.current_temperature,room,"current_temperature"))}</small> ${escape(target)}`
-          : `${escape(this._temperature(a.current_temperature,room,"current_temperature"))}<small> ${escape(target)}</small>`;
+        const temperatureMarkup = temperatureReading(options, this._temperature(a.current_temperature,room,"current_temperature"), target);
         const passiveTemperatureMarkup = escape(this._temperature(a.current_temperature,room,"current_temperature"));
         const statusMarkup = this._contentStatus(room);
         const headerMarkup = passive
-          ? `<div class="top aligned-header passive-header ${options.temperature_focus === "target" ? "target-focus" : ""} ${secondary ? "has-secondary" : ""} ${this._contentClass(options)}">${this._roomIconMarkup(room, icon, status)}
+          ? `<div class="top aligned-header passive-header ${["target", "target_only"].includes(temperatureStatus(options)) ? "target-focus" : ""} ${secondary ? "has-secondary" : ""} ${this._contentClass(options)}">${this._roomIconMarkup(room, icon, status)}
           <div class="secondary-layout"><div class="secondary-heading-line"><button class="name" data-entity="${id}" data-interaction="card" title="${escape(text(this._hass,"details"))}"><strong>${escape(this._name(room))}</strong></button><div class="temps" title="${escape(stateContentLabel(this._hass,room,"current_temperature"))} ${escape(unit)}" aria-label="${escape(stateContentLabel(this._hass,room,"current_temperature"))} ${escape(this._temperature(a.current_temperature,room,"current_temperature"))}">${passiveTemperatureMarkup}</div></div>
           <div class="secondary-primary-line"><span class="status">${statusMarkup}</span><div class="passive-range" title="${escape(stateContentLabel(this._hass,room,"target_temp_low"))} / ${escape(stateContentLabel(this._hass,room,"target_temp_high"))} ${escape(unit)}" aria-label="${escape(stateContentLabel(this._hass,room,"target_temp_low"))} ${escape(this._temperature(a.target_temp_low,room,"target_temp_low"))}; ${escape(stateContentLabel(this._hass,room,"target_temp_high"))} ${escape(this._temperature(a.target_temp_high,room,"target_temp_high"))}">${escape(target)}</div></div>
           <div class="passive-schedule-line">${secondary || ""}<div class="next schedule-next" title="${escape(next)}" aria-label="${escape(next)}">${nextMarkup}</div></div></div></div>`

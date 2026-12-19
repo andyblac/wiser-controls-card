@@ -7,6 +7,8 @@
   "boost": "Boost",
   "show_boost_remaining": "Resterende boosttijd tonen",
   "temperature_status": "Temperatuurstatus tonen",
+  "temperature_status_focus": "Focus temperatuurstatus",
+  "temperature_both": "Beide",
   "external_temperature_source": "Externe temperatuursensor: {name}",
   "external_temperature_unavailable": "Externe temperatuursensor niet beschikbaar of verouderd: {name}",
   "compare_temperature_history": "Temperatuurgeschiedenis vergelijken",

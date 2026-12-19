@@ -7,6 +7,8 @@
   "boost": "Boost",
   "show_boost_remaining": "Show remaining boost time",
   "temperature_status": "Show temperature status",
+  "temperature_status_focus": "Temperature status focus",
+  "temperature_both": "Both",
   "external_temperature_source": "External temperature sensor: {name}",
   "external_temperature_unavailable": "External temperature sensor unavailable or stale: {name}",
   "compare_temperature_history": "Compare temperature history",
