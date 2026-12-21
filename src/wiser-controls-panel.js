@@ -1257,13 +1257,28 @@ class WiserRoomsPanel extends HTMLElement {
       if (selected.platform && entry.platform) return true;
       return entry.device_id === selected.device_id;
     };
+    // Battery Notes hides the original battery and attaches Battery+ to the
+    // same physical device. Admit that replacement, not unrelated integrations.
+    const batteryReplacements = new Set(entries.filter(entry => {
+      if (selected.platform !== "wiser" || entry.platform !== "battery_notes"
+        || entry.translation_key !== "battery_plus" || !entry.device_id
+        || !entry.entity_id.startsWith("sensor.")) return false;
+      const sourceId = entry.options?.battery_notes?.entity_id;
+      const sources = entries.filter(source => source.platform === "wiser"
+        && source.device_id === entry.device_id
+        && source.entity_id.startsWith("sensor.")
+        && (source.translation_key === "battery"
+          || this._hass.states?.[source.entity_id]?.attributes?.device_class === "battery")
+        && sameIntegration(source));
+      const source = sourceId
+        ? sources.find(source => source.entity_id === sourceId)
+        : sources.length === 1 ? sources[0] : undefined;
+      return source?.hidden_by === "integration" && !source.disabled_by;
+    }).map(entry => entry.entity_id));
     const eligible = entry => !entry.hidden_by
       && !entry.disabled_by
-      && sameIntegration(entry);
-    const usable = entry => this._hass.states?.[entry.entity_id]
-      && !entry.hidden_by
-      && !entry.disabled_by
-      && sameIntegration(entry);
+      && (sameIntegration(entry) || batteryReplacements.has(entry.entity_id));
+    const usable = entry => this._hass.states?.[entry.entity_id] && eligible(entry);
     const deviceEntries = entries.filter(entry => entry.device_id === selected.device_id && usable(entry));
     const roomEntries = areaId
       ? entries.filter(entry => usable(entry)

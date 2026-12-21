@@ -1218,3 +1218,65 @@ test('Controls panel redraws its native heading after cold-start resources load'
   await panel._ensureEntityTranslations();
   assert.equal(requests.length,4,'Device details reuse resources already loaded by the panel.');
 });
+
+
+function batteryNotesPanel() {
+  const panel=setup();
+  const entities={
+    "climate.study":{device_id:"room",platform:"wiser",config_entry_id:"hub"},
+    "sensor.study_battery":{device_id:"stat",platform:"wiser",config_entry_id:"hub",translation_key:"battery",hidden_by:"integration"},
+    "sensor.study_battery_plus":{device_id:"stat",platform:"battery_notes",config_entry_id:"notes",translation_key:"battery_plus",options:{battery_notes:{entity_id:"sensor.study_battery"}}},
+    "sensor.study_battery_type":{device_id:"stat",platform:"battery_notes",config_entry_id:"notes",translation_key:"battery_type"},
+    "switch.study_lock":{device_id:"stat",platform:"wiser",config_entry_id:"hub"},
+    "sensor.study_temperature":{device_id:"room",platform:"wiser",config_entry_id:"hub"},
+  };
+  panel.hass={...panel._testNativeFormatters,user:{is_admin:true},entities,
+    devices:{
+      room:{area_id:"study",config_entries:["hub"],model:"Room",name:"Study"},
+      stat:{area_id:"study",config_entries:["hub","notes"],model:"RoomStat",name:"Wiser Thermostat"},
+    },
+    states:Object.fromEntries(Object.keys(entities).map(entity_id=>[entity_id,{entity_id,state:entity_id.startsWith("sensor.")?"90":"off",attributes:{friendly_name:entity_id==="sensor.study_battery_plus"?"Wiser Thermostat Battery+":entity_id}}])),
+    formatEntityName:state=>state.attributes.friendly_name,callWS:async()=>[],
+  };
+  panel.panel={config:{panel_id:"battery-notes",hubs:["Home"],hub_ids:{Home:"hub"},card_configs:{Home:{default_view:"devices"}}}};
+  return panel;
+}
+
+test("room and device States show Battery Notes replacements without the hidden original or other Notes entities",async()=>{
+  for(const selected of ["climate.study","switch.study_lock"]){
+    const panel=batteryNotesPanel();
+    await panel._openDeviceDetail(selected);
+    await panel._selectDetailTab("states");
+    const ids=panel._detailCards.flatMap(configuredEntityIds);
+    assert.ok(ids.includes("sensor.study_battery_plus"));
+    assert.ok(!ids.includes("sensor.study_battery"));
+    assert.ok(!ids.includes("sensor.study_battery_type"));
+    const columns=panel.shadowRoot.getElementById("device-detail").children[0];
+    if(selected.startsWith("climate.")) assert.ok(Array.from(columns.children[1].children).some(child=>child.textContent==="Thermostat"));
+    await panel._selectDetailTab("settings");
+    assert.ok(panel._detailCards.flatMap(configuredEntityIds).every(id=>!id.startsWith("sensor.")));
+  }
+});
+
+test("Battery Notes replacements respect visibility, source identity, area and hub boundaries",async()=>{
+  const changes=[
+    panel=>{panel._hass.entities["sensor.study_battery_plus"].hidden_by="user";},
+    panel=>{panel._hass.entities["sensor.study_battery_plus"].disabled_by="user";},
+    panel=>{panel._hass.entities["sensor.study_battery"].hidden_by="user";},
+    panel=>{panel._hass.entities["sensor.study_battery"].hidden_by=null;},
+    panel=>{panel._hass.entities["sensor.study_battery"].disabled_by="integration";},
+    panel=>{panel._hass.entities["sensor.study_battery_plus"].options.battery_notes.entity_id="sensor.unrelated";},
+    panel=>{panel._hass.entities["sensor.study_battery_plus"].platform="mqtt";},
+    panel=>{panel._hass.entities["sensor.study_battery_plus"].device_id="unrelated";},
+    panel=>{panel._hass.devices.stat.area_id="other_area";},
+    panel=>{panel._hass.entities["sensor.study_battery"].config_entry_id="other_hub";panel._hass.devices.stat.config_entries=["other_hub","notes"];},
+  ];
+  for(const change of changes){
+    const panel=batteryNotesPanel();change(panel);
+    const context=await panel._deviceContext("climate.study");
+    assert.ok(!context.roomEntries.some(entry=>entry.entity_id==="sensor.study_battery_plus"));
+  }
+  const panel=batteryNotesPanel();
+  delete panel._hass.entities["sensor.study_battery_plus"].options;
+  assert.ok((await panel._deviceContext("climate.study")).roomEntries.some(entry=>entry.entity_id==="sensor.study_battery_plus"));
+});
