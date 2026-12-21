@@ -73,7 +73,7 @@
     heating_action:"component.climate.entity_component._.state_attributes.hvac_action.state.heating",
     panel_detail_light:"ui.panel.lovelace.editor.card.light.name",
     panel_detail_shutter:"ui.dialogs.entity_registry.editor.device_classes.cover.shutter",
-    panel_detail_states:"ui.panel.config.developer-tools.tabs.states.title",
+    panel_detail_states:["ui.panel.config.tools.tabs.states.title", "ui.panel.config.developer-tools.tabs.states.title"],
     panel_detail_settings:"ui.dialogs.entity_registry.settings",
     panel_detail_activity:"ui.dialogs.more_info_control.logbook",
     panel_power:"ui.dialogs.entity_registry.editor.device_classes.binary_sensor.power",
@@ -116,7 +116,7 @@
     if (cache.get(language)?.promise) return cache.get(language).promise;
     const entry = {localizers:[]};
     cache.set(language,entry);
-    const fragments = [...new Set(Object.values(nativeKeys)
+    const fragments = [...new Set(Object.values(nativeKeys).flat()
       .map(key => /^ui\.panel\.([^.]+)\./.exec(key)?.[1])
       .filter(fragment => fragment && fragment !== "app"))];
     const requests = [];
@@ -139,7 +139,7 @@
 
   const localize = (hass, key, values = {}) => {
     const nativeKey = nativeKeys[key];
-    const native = nativeKey && nativeText(hass,nativeKey);
+    const native = nativeKey && [nativeKey].flat().map(key => nativeText(hass,key)).find(Boolean);
     const language = languageFor(hass);
     const fallback = languages[language]?.[key] || languages["en-US"]?.[key] || key;
     const value = nativeKey

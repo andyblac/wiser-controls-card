@@ -190,14 +190,14 @@ test('Press, State and confirmation labels use HA 2026.7 native keys in every la
   }
 });
 
-test('details, States tab and serial labels use HA 2026.7-compatible resources in every language',()=>{
-  const keys={details:'ui.panel.lovelace.editor.action-editor.actions.more-info',panel_detail_states:'ui.panel.config.developer-tools.tabs.states.title',panel_device_serial:'component.wiser.entity.sensor.signal.state_attributes.serial_number.name'};
+test('details, States tab and serial labels use native resources in every language',()=>{
+  const keys={details:'ui.panel.lovelace.editor.action-editor.actions.more-info',panel_detail_states:'ui.panel.config.tools.tabs.states.title',panel_device_serial:'component.wiser.entity.sensor.signal.state_attributes.serial_number.name'};
   const {localize}=context.window.WiserRoomsLocalize;
   for(const [language,catalogue] of Object.entries(languages)){
     for(const [key,nativeKey] of Object.entries(keys)){
       assert.ok(!Object.hasOwn(catalogue,key));
       assert.equal(localize({locale:{language},localize:requested=>{
-        assert.equal(requested,nativeKey);return `${language}: native label`;
+        return requested===nativeKey?`${language}: native label`:'';
       }},key),`${language}: native label`);
     }
   }
@@ -301,5 +301,26 @@ test('visibility tooltips reuse HA labels without catalogue copies in every lang
       assert.ok(label && label!==key);
       if(!language.startsWith('en'))assert.notEqual(label,english[key]);
     }
+  }
+});
+
+// HA moved Developer tools translations under Settings → Tools.
+test('States tab supports current and legacy HA keys after a cold translation load',async()=>{
+  const {localize,ensureTranslations}=context.window.WiserRoomsLocalize;
+  for(const language of Object.keys(languages)){
+    for(const path of ['tools','developer-tools']){
+      const key=`ui.panel.config.${path}.tabs.states.title`;
+      const label=`${language}: States (${path})`;
+      const hass={connection:{},locale:{language},localize:()=>'',
+        loadFragmentTranslation:async fragment=>requested=>fragment==='config'&&requested===key?label:''};
+      assert.equal(localize(hass,'panel_detail_states'),'');
+      await ensureTranslations(hass);
+      assert.equal(localize(hass,'panel_detail_states'),label);
+    }
+    const hass={locale:{language},localize:key=>({
+      'ui.panel.config.tools.tabs.states.title':'Current States',
+      'ui.panel.config.developer-tools.tabs.states.title':'Legacy States',
+    })[key]||''};
+    assert.equal(localize(hass,'panel_detail_states'),'Current States');
   }
 });
