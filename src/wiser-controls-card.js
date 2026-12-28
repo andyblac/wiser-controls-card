@@ -453,7 +453,12 @@
       .filter(feature => supportsNativeFeature(feature, id));
     return defaults;
   };
-  const isHeatingOverride = room => deviceType(room) === "heating" && available(room) && Boolean(room.attributes.is_override || room.attributes.is_boosted);
+  const MANUAL_OVERRIDE_COLOR = "var(--state-climate-heat-color, var(--primary-color))";
+  const isScheduleAdvanced = room => room?.state === "auto" && room.attributes.schedule_advanced === true;
+  const scheduleAdvancePreset = room => room?.state === "auto" && room.attributes.schedule_id
+    ? presetMode(room, isScheduleAdvanced(room) ? "cancel_overrides" : "advance_schedule")
+    : undefined;
+  const isHeatingOverride = room => deviceType(room) === "heating" && available(room) && Boolean(room.attributes.is_override || room.attributes.is_boosted || isScheduleAdvanced(room));
   const overrideEnd = room => {
     const value = room.attributes.boost_end || room.attributes.next_schedule_datetime;
     const end = value ? new Date(value) : room.attributes.is_boosted && Number.isFinite(room.attributes.boost_time_remaining)
@@ -1275,7 +1280,7 @@
       try {
         await this._hass.callService("climate", service, {entity_id: room.entity_id, ...values});
         const cancelPreset = presetMode(room, "cancel_overrides");
-        if (resume && (room.attributes.is_override || room.attributes.is_boosted) && cancelPreset) {
+        if (resume && !isScheduleAdvanced(room) && (room.attributes.is_override || room.attributes.is_boosted) && cancelPreset) {
           await this._hass.callService("climate", "set_preset_mode", {entity_id: room.entity_id, preset_mode: cancelPreset});
         }
       }
@@ -1356,7 +1361,7 @@
       const controlRoot = control.shadowRoot;
       let layerStyle = controlRoot?.querySelector?.("style.wiser-target-override");
       if (active) {
-        control.style.setProperty("--control-number-buttons-background-color", "var(--state-climate-heat-color, var(--primary-color))");
+        control.style.setProperty("--control-number-buttons-background-color", MANUAL_OVERRIDE_COLOR);
         control.style.setProperty("--control-number-buttons-background-opacity", "1");
         control.style.setProperty("color", "var(--text-primary-color, #fff)");
         if (controlRoot && !layerStyle) {
@@ -1416,7 +1421,7 @@
             : control.target === "high" ? "target_temp_high" : "temperature";
           const label = this._hass.formatEntityAttributeName?.(currentState,attribute);
           if (label) control.label = label;
-          const active = passive ? activeTargets.has(control.target) : Boolean(attributes.is_override);
+          const active = !isScheduleAdvanced(currentState) && (passive ? activeTargets.has(control.target) : Boolean(attributes.is_override));
           this._setTargetOverrideControlStyle(control, active);
           if (passive && !control._wiserOverrideListener) {
             control._wiserOverrideListener = () => {
@@ -1643,7 +1648,7 @@
     _heatingScheduleTargets() {
       return this._rooms().filter(room => deviceType(room) === "heating" && available(room)
         && Boolean(room.attributes.schedule_id) && room.attributes.hvac_modes?.includes("auto")
-        && (room.state !== "auto" || room.attributes.is_override || room.attributes.is_boosted));
+        && (room.state !== "auto" || isHeatingOverride(room)));
     }
     async _followHeatingSchedule() {
       if (this._busy || !selectedTypes(this._config).includes("heating")) return;
@@ -1882,8 +1887,8 @@
         return;
       }
       if (room && button.dataset.action === "advance") {
-        const advancePreset = presetMode(room, "advance_schedule");
-        if (room.state === "auto" && room.attributes.schedule_id && advancePreset) this._service(room, "set_preset_mode", {preset_mode:advancePreset});
+        const preset = scheduleAdvancePreset(room);
+        if (preset) this._service(room, "set_preset_mode", {preset_mode:preset});
         return;
       }
       if (room) this._tap(event, room, this._config._panel_card_click ? "card" : button.dataset.interaction === "icon" ? "icon" : "card");
@@ -2135,7 +2140,7 @@
         const plural = new Intl.PluralRules(languageFor(this._hass)).select(total) === "one" ? "one" : "other";
         const noun = text(this._hass,`${group.type === "heating" ? "room" : group.type === "hot_water" ? "hot_water_control" : group.type === "shutters" ? "shutter" : group.type === "lights" ? "light" : "plug"}_${plural}`);
         const state = text(this._hass, group.type === "heating" ? cooling && !heating ? "cooling" : cooling ? "heating_or_cooling" : "heating_action" : group.type === "shutters" ? "open" : "on").toLocaleLowerCase(languageFor(this._hass));
-        const overrides = group.type === "heating" ? group.rooms.filter(isHeatingOverride) : [];
+        const overrides = group.type === "heating" ? group.rooms.filter(room => isHeatingOverride(room) && !isScheduleAdvanced(room)) : [];
         const remaining = overrides.map(overrideMinutes).filter(Number.isFinite);
         const overrideStatus = overrides.length ? ` · ${formatDisplayNumber(this._hass,overrides.length,0)} ${text(this._hass,`override_${overrides.length === 1 ? "one" : "other"}`)}${remaining.length ? ` · ${text(this._hass,"next_ends",{time:formatDuration(Math.min(...remaining),this._hass)})}` : ""}` : "";
         return `${text(this._hass,"group_status",{active:formatDisplayNumber(this._hass,active,0),total:formatDisplayNumber(this._hass,total,0),noun,state})}${overrideStatus}${unavailable ? ` · ${text(this._hass,"unavailable_count",{count:formatDisplayNumber(this._hass,unavailable,0)})}` : ""}`;
@@ -2978,6 +2983,10 @@
         .controls .modes,.controls>button,.controls>input {
           background:var(--wiser-control-background)
         }
+        .controls>button[data-action="advance"][aria-pressed="true"] {
+          background:${MANUAL_OVERRIDE_COLOR};
+          color:#fff
+        }
         .controls button:disabled,.controls input:disabled {
           opacity:1;
           color:var(--disabled-color);
@@ -3030,6 +3039,8 @@
         const secondary = this._secondaryMarkup(room);
         const temperatureMarkup = temperatureReading(options, this._temperature(a.current_temperature,room,"current_temperature"), target);
         const passiveTemperatureMarkup = escape(this._temperature(a.current_temperature,room,"current_temperature"));
+        const advanced = isScheduleAdvanced(room);
+        const advanceTitle = text(this._hass, advanced ? "cancel_schedule_advance" : "advance_schedule");
         const statusMarkup = this._contentStatus(room);
         const headerMarkup = passive
           ? `<div class="top aligned-header passive-header ${["target", "target_only"].includes(temperatureStatus(options)) ? "target-focus" : ""} ${secondary ? "has-secondary" : ""} ${this._contentClass(options)}">${this._roomIconMarkup(room, icon, status)}
@@ -3051,7 +3062,7 @@
             return `<button class="mode ${mode === room.state ? "active" : ""}" data-action="mode" data-entity="${id}" data-mode="${mode}" aria-pressed="${mode === room.state}" aria-label="${label}" title="${label}" ${disabled || mode === "auto" && !scheduled ? "disabled" : ""}><ha-icon icon="${modeIcon}"></ha-icon></button>`;
           }).join("")}</div>` : ""}
           ${fallbackFeatures(options).includes("temperature") ? (ranged ? `<button data-entity="${id}" title="${escape(text(this._hass,"adjust_temperature_range"))}" aria-label="${escape(text(this._hass,"adjust_temperature_range"))}"><ha-icon icon="mdi:thermostat"></ha-icon></button>` : `<input type="number" data-entity="${id}" data-field="temperature" aria-label="${escape(this._name(room))} ${escape(text(this._hass,"target").toLowerCase())}" title="${escape(text(this._hass,"target"))} ${escape(unit)}" value="${typeof targetTemperature === "number" ? targetTemperature : ""}" min="${a.min_temp ?? 5}" max="${a.max_temp ?? 30}" step="${a.target_temp_step || .5}" ${disabled || room.state === "off" ? "disabled" : ""}>`) : ""}
-          ${fallbackFeatures(options).includes("advance") ? `<button data-action="advance" data-entity="${id}" aria-label="${escape(text(this._hass,"advance_schedule_for",{name:this._name(room)}))}" title="${escape(text(this._hass,"advance_schedule"))}" ${disabled || !scheduled || room.state !== "auto" || !supportsPreset(room, "advance_schedule") ? "disabled" : ""}><ha-icon icon="mdi:calendar-arrow-right"></ha-icon></button>` : ""}</div>` : ""}</div></section>`;
+          ${fallbackFeatures(options).includes("advance") ? `<button data-action="advance" data-entity="${id}" aria-pressed="${advanced}" aria-label="${escape(advanced ? advanceTitle : text(this._hass,"advance_schedule_for",{name:this._name(room)}))}" title="${escape(advanceTitle)}" ${disabled || !scheduleAdvancePreset(room) ? "disabled" : ""}><ha-icon icon="mdi:calendar-arrow-right"></ha-icon></button>` : ""}</div>` : ""}</div></section>`;
       }).join("")}</div>${grouped ? "</section>" : ""}${group.endsHub ? "</section>" : ""}`).join("")}</ha-card>`;
       this._updateDOM(markup);
       this._syncNativeFeatures();
@@ -3063,7 +3074,12 @@
       super();
       this.attachShadow({mode:"open"});
       const style = document.createElement("style");
-      style.textContent = `:host{display:block;height:var(--feature-height,42px);min-width:0}ha-control-button{display:block;width:100%;height:100%;--control-button-border-radius:var(--feature-border-radius,12px);--control-button-background-color:var(--control-number-buttons-background-color,var(--disabled-color));--control-button-background-opacity:var(--control-number-buttons-background-opacity,.2);--disabled-text-color:var(--secondary-text-color);--mdc-icon-size:22px}`;
+      style.textContent = `:host{display:block;height:var(--feature-height,42px);min-width:0}ha-control-button{display:block;width:100%;height:100%;--control-button-border-radius:var(--feature-border-radius,12px);--control-button-background-color:var(--control-number-buttons-background-color,var(--disabled-color));--control-button-background-opacity:var(--control-number-buttons-background-opacity,.2);--disabled-text-color:var(--secondary-text-color);--mdc-icon-size:22px}
+        ha-control-button[aria-pressed="true"] {
+          --control-button-background-color:${MANUAL_OVERRIDE_COLOR};
+          --control-button-background-opacity:1;
+          color:#fff
+        }`;
       this._button = document.createElement("ha-control-button");
       this._icon = document.createElement("ha-icon");
       this._icon.icon = "mdi:calendar-arrow-right";
@@ -3072,7 +3088,8 @@
         event.stopPropagation();
         const id = this._config?.entity || this._context?.entity_id || this._stateObj?.entity_id;
         const state = this._hass?.states[id];
-        if (state && !this._button.disabled) this._hass.callService("climate", "set_preset_mode", {entity_id:id, preset_mode:presetMode(state, "advance_schedule")});
+        const preset = scheduleAdvancePreset(state);
+        if (preset && !this._button.disabled) this._hass.callService("climate", "set_preset_mode", {entity_id:id, preset_mode:preset});
       });
       this.shadowRoot.append(style, this._button);
     }
@@ -3085,10 +3102,11 @@
       if (!this._hass || !this._config) return;
       const id = this._config.entity || this._context?.entity_id || this._stateObj?.entity_id;
       const state = this._hass.states[id];
-      const attributes = state?.attributes || {};
-      const enabled = Boolean(state && state.state === "auto" && attributes.schedule_id && supportsPreset(state, "advance_schedule"));
+      const advanced = isScheduleAdvanced(state);
+      const enabled = Boolean(scheduleAdvancePreset(state));
       this._button.disabled = !enabled;
-      this._button.title = text(this._hass, enabled ? "advance_schedule" : "advance_unavailable");
+      this._button.ariaPressed = String(advanced);
+      this._button.title = text(this._hass, advanced ? "cancel_schedule_advance" : enabled ? "advance_schedule" : "advance_unavailable");
       this._button.ariaLabel = this._button.title;
     }
   }

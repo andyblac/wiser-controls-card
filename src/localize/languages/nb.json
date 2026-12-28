@@ -52,6 +52,7 @@
   "heating_no_channel": "Oppvarming — Ingen kanal",
   "next_schedule": "Neste timeplan",
   "no_schedule": "Ingen tidsplan tildelt",
+  "cancel_schedule_advance": "Avbryt fremskynding av tidsplan",
   "advance_schedule": "Gå videre til neste planperiode",
   "advance_unavailable": "Forhåndsplanen er utilgjengelig",
   "advance_schedule_for": "Forhåndsplan for {name}",

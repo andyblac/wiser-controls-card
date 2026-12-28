@@ -52,6 +52,7 @@
   "heating_no_channel": "Heating — No channel",
   "next_schedule": "Next schedule",
   "no_schedule": "No schedule assigned",
+  "cancel_schedule_advance": "Cancel schedule advance",
   "advance_schedule": "Advance to next schedule period",
   "advance_unavailable": "Advance schedule unavailable",
   "advance_schedule_for": "Advance schedule for {name}",

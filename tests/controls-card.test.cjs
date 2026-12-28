@@ -2518,12 +2518,25 @@ test('Next schedule is an icon feature that advances the schedule', () => {
   feature._button.listeners.click({stopPropagation(){}});
   assert.equal(calls[0][1], 'set_preset_mode');
   assert.equal(calls[0][2].preset_mode, 'Advance Schedule');
+  assert.equal(feature._button.ariaPressed, 'false');
+
+  Object.assign(states['climate.bedroom'].attributes, {
+    schedule_advanced:true, is_override:true,
+    preset_modes:['Advance Schedule','Cancel Overrides'],
+  });
+  feature.hass = card._hass;
+  assert.equal(feature._button.ariaPressed, 'true');
+  assert.equal(feature._button.title, 'Cancel schedule advance');
+  feature._button.listeners.click({stopPropagation(){}});
+  assert.equal(calls[1][2].preset_mode, 'Cancel Overrides');
   const entry = window.customCardFeatures.find(f => f.type === 'wiser-next-schedule-feature');
   assert.equal(entry.name, 'Next schedule');
   assert.equal(entry.configurable, false);
   card.setConfig({entities:['climate.bedroom'],device_options:{'climate.bedroom':{features:[{type:'custom:wiser-next-schedule-feature'}]}}});
   assert.match(card.shadowRoot.innerHTML, /<hui-card-features /);
   assert.match(card.shadowRoot.innerHTML, /Next Sat 21:30 · 17.5°C/);
+  assert.doesNotMatch(card.shadowRoot.innerHTML, />Schedule advanced<\/div>/);
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /1 override/);
   assert.match(card.shadowRoot.innerHTML, /class="next schedule-next"[^]*<ha-icon icon="mdi:calendar-clock"><\/ha-icon><span>Sat 21:30 · 17\.5°C<\/span>/);
   states['climate.bedroom'].state = 'heat';
   card.setConfig({entities:['climate.bedroom'],device_options:{'climate.bedroom':{features:[{type:'custom:wiser-next-schedule-feature'}]}}});

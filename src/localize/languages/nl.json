@@ -52,6 +52,7 @@
   "heating_no_channel": "Verwarming — Geen kanaal",
   "next_schedule": "Volgende schema",
   "no_schedule": "Geen schema toegewezen",
+  "cancel_schedule_advance": "Vervroegen van schema annuleren",
   "advance_schedule": "Ga door naar de volgende planningsperiode",
   "advance_unavailable": "Vooraf schema niet beschikbaar",
   "advance_schedule_for": "Vooraf schema voor {name}",

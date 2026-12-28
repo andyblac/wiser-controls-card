@@ -52,6 +52,7 @@
   "heating_no_channel": "Heizung — Kein Kanal",
   "next_schedule": "Nächster Zeitplan",
   "no_schedule": "Kein Zeitplan zugewiesen",
+  "cancel_schedule_advance": "Vorziehen des Zeitplans rückgängig machen",
   "advance_schedule": "Zum nächsten Zeitplan wechseln",
   "advance_unavailable": "Weiterschalten des Zeitplans nicht verfügbar",
   "advance_schedule_for": "Zeitplan für {name} weiterschalten",

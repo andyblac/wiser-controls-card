@@ -52,6 +52,7 @@
   "heating_no_channel": "Lämmitys — Ei kanavaa",
   "next_schedule": "Seuraava aikataulu",
   "no_schedule": "Aikataulua ei ole määritetty",
+  "cancel_schedule_advance": "Peru ajastusjakson aikaistus",
   "advance_schedule": "Siirry seuraavalle aikataulukaudelle",
   "advance_unavailable": "Ennakkoaikataulu ei ole saatavilla",
   "advance_schedule_for": "Ennakkoaikataulu: {name}",

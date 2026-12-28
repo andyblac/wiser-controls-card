@@ -52,6 +52,7 @@
   "heating_no_channel": "Fűtés — nincs csatorna",
   "next_schedule": "Következő ütemezés",
   "no_schedule": "Nincs hozzárendelt ütemezés",
+  "cancel_schedule_advance": "Ütemezés előreléptetésének visszavonása",
   "advance_schedule": "Ugrás a következő ütemezési időszakra",
   "advance_unavailable": "Az ütemezés előreléptetése nem érhető el",
   "advance_schedule_for": "{name} ütemezésének előreléptetése",

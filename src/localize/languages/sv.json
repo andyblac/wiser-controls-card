@@ -52,6 +52,7 @@
   "heating_no_channel": "Uppvärmning — Ingen kanal",
   "next_schedule": "Nästa schema",
   "no_schedule": "Inget schema tilldelat",
+  "cancel_schedule_advance": "Avbryt tidigareläggning av schemat",
   "advance_schedule": "Gå vidare till nästa schemaperiod",
   "advance_unavailable": "Förhandsschema är inte tillgängligt",
   "advance_schedule_for": "Förhandsschema för {name}",

@@ -52,6 +52,7 @@
   "heating_no_channel": "Aquecimento - Sem canal",
   "next_schedule": "Próxima programação",
   "no_schedule": "Nenhuma programação atribuída",
+  "cancel_schedule_advance": "Cancelar avanço do horário",
   "advance_schedule": "Avançar para o próximo período de programação",
   "advance_unavailable": "Agendamento antecipado indisponível",
   "advance_schedule_for": "Cronograma antecipado para {name}",

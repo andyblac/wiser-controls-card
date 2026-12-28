@@ -52,6 +52,7 @@
   "heating_no_channel": "Calefacción — Sin canal",
   "next_schedule": "Próximo horario",
   "no_schedule": "No hay horario asignado",
+  "cancel_schedule_advance": "Cancelar adelanto del horario",
   "advance_schedule": "Avanzar al siguiente período de programación",
   "advance_unavailable": "Horario anticipado no disponible",
   "advance_schedule_for": "Calendario adelantado para {name}",
