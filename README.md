@@ -8,6 +8,7 @@ device-specific bulk actions.
 ## Features
 
 - Heating modes, target temperatures, schedules, boosts and overrides
+- A calendar button that starts or cancels an active schedule advance on supported Wiser heating rooms
 - Wiser stored-hot-water modes, temperature range, schedules and boosts
 - OpenTherm hot-water modes, target temperature, schedules and presets
 - Shutter open, stop, close and position controls
@@ -22,8 +23,9 @@ device-specific bulk actions.
 
 ## Quick start
 
-Install the card, restart Home Assistant and refresh the browser. Then add
-**Wiser Controls** from the dashboard card picker.
+Install or update the [Wiser Home](https://github.com/asantaga/wiserHomeAssistantPlatform) integration to get the card and sidebar panel.
+Add **Wiser Controls** from the dashboard card picker, or open Controls from the
+Wiser sidebar.
 
 For a Manual card, use:
 
@@ -33,7 +35,14 @@ type: custom:wiser-controls-card
 
 The card discovers supported entities automatically. Use the visual editor to
 select hubs and device types, choose the number of devices per row, hide or
-reorder devices and configure content, interactions and features.
+reorder devices and configure content, interactions and features. For heating
+tiles, choose the visible temperatures separately from which temperature gets
+emphasis when both are shown.
+
+With Wiser Home 2027.01.0, the calendar button highlights an active schedule
+advance. Select it again to cancel the advance and resume the schedule. The
+Controls panel also shows battery replacement information when Battery Notes
+provides it for the selected device.
 
 Rooms with an assigned external temperature feedback sensor show a small
 native Home Assistant thermometer badge on their main icon. Select it to open
@@ -90,7 +99,7 @@ error.
 
 [MIT](LICENSE)
 
-Device artwork requires a Wiser integration release containing the shared image catalogue (issue #841). Under **UI options**, **Pre-cache resource images** is disabled by default, so artwork loads only when needed. Enable it on an active Wiser hub to download shared artwork in advance, then reload the browser. Cards use identical image URLs so the browser can reuse cached downloads.
+Wiser Home provides the shared device image catalogue. Under **UI options**, **Pre-cache resource images** is disabled by default, so artwork loads only when needed. Enable it on an active Wiser hub to download shared artwork in advance, then reload the browser. Cards use identical image URLs so the browser can reuse cached downloads.
 
 ## Build commands
 
