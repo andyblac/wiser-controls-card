@@ -1,64 +1,79 @@
 /** Sidebar host for the Wiser controls card. */
 const CONTROLS_PANEL_VERSION = "__WISER_CARD_VERSION__";
 const ACTIVE_HUB_STORAGE_PREFIX = "wiser-controls-panel:active-hub:";
-const PANEL_DEVICE_TYPES = ["heating", "hot_water", "plugs", "lights", "shutters"];
-const DEVICE_DETAIL_TABS = ["control", "states", "settings", "identification", "activity"];
+const PANEL_DEVICE_TYPES = [
+  "heating",
+  "hot_water",
+  "plugs",
+  "lights",
+  "shutters",
+];
+const DEVICE_DETAIL_TABS = [
+  "control",
+  "states",
+  "settings",
+  "identification",
+  "activity",
+];
 const DETAIL_HYDRATION_RETRIES = 30;
 const CONTROL_ENTITY_ID = /^(climate|cover|light|switch|water_heater)\./;
-const unbrandWiserName = value => {
+const unbrandWiserName = (value) => {
   const name = String(value ?? "");
-  const unbranded = name.replace(/^wiser\s+/i,"").trimStart();
+  const unbranded = name.replace(/^wiser\s+/i, "").trimStart();
   return unbranded || name;
 };
 const WISER_DEVICE_IMAGES = Object.freeze({
-  Controller:"__WISER_DEVICE_IMAGE_CONTROLLER__",
-  RoomStat:"__WISER_DEVICE_IMAGE_ROOMSTAT__",
-  SmartPlug:"__WISER_DEVICE_IMAGE_SMARTPLUG__",
-  TemperatureHumiditySensor:"__WISER_DEVICE_IMAGE_TEMPERATUREHUMIDITYSENSOR__",
-  iTRV:"__WISER_DEVICE_IMAGE_ITRV__",
-  UnderFloorHeating:"__WISER_DEVICE_IMAGE_UNDERFLOORHEATING__",
-  HeatingActuator:"__WISER_DEVICE_IMAGE_HEATINGACTUATOR__",
-  DimmableLight:"__WISER_DEVICE_IMAGE_DIMMABLELIGHT__",
-  OnOffLight:"__WISER_DEVICE_IMAGE_ONOFFLIGHT__",
-  Shutter:"__WISER_DEVICE_IMAGE_SHUTTER__",
-  SmokeAlarmDevice:"__WISER_DEVICE_IMAGE_SMOKEALARMDEVICE__",
-  WaterLeakageSensor:"__WISER_DEVICE_IMAGE_WATERLEAKAGESENSOR__",
-  MotionLightSensor:"__WISER_DEVICE_IMAGE_MOTIONLIGHTSENSOR__",
-  WindowDoorSensor:"__WISER_DEVICE_IMAGE_WINDOWDOORSENSOR__",
-  CFMT:"__WISER_DEVICE_IMAGE_CFMT__",
-  PowerTagE:"__WISER_DEVICE_IMAGE_POWERTAGE__",
-  ButtonPanel:"__WISER_DEVICE_IMAGE_BUTTONPANEL__",
-  BoilerInterface:"__WISER_DEVICE_IMAGE_BOILERINTERFACE__",
-  EVSE:"__WISER_DEVICE_IMAGE_EVSE__",
+  Controller: "__WISER_DEVICE_IMAGE_CONTROLLER__",
+  RoomStat: "__WISER_DEVICE_IMAGE_ROOMSTAT__",
+  SmartPlug: "__WISER_DEVICE_IMAGE_SMARTPLUG__",
+  TemperatureHumiditySensor: "__WISER_DEVICE_IMAGE_TEMPERATUREHUMIDITYSENSOR__",
+  iTRV: "__WISER_DEVICE_IMAGE_ITRV__",
+  UnderFloorHeating: "__WISER_DEVICE_IMAGE_UNDERFLOORHEATING__",
+  HeatingActuator: "__WISER_DEVICE_IMAGE_HEATINGACTUATOR__",
+  DimmableLight: "__WISER_DEVICE_IMAGE_DIMMABLELIGHT__",
+  OnOffLight: "__WISER_DEVICE_IMAGE_ONOFFLIGHT__",
+  Shutter: "__WISER_DEVICE_IMAGE_SHUTTER__",
+  SmokeAlarmDevice: "__WISER_DEVICE_IMAGE_SMOKEALARMDEVICE__",
+  WaterLeakageSensor: "__WISER_DEVICE_IMAGE_WATERLEAKAGESENSOR__",
+  MotionLightSensor: "__WISER_DEVICE_IMAGE_MOTIONLIGHTSENSOR__",
+  WindowDoorSensor: "__WISER_DEVICE_IMAGE_WINDOWDOORSENSOR__",
+  CFMT: "__WISER_DEVICE_IMAGE_CFMT__",
+  PowerTagE: "__WISER_DEVICE_IMAGE_POWERTAGE__",
+  ButtonPanel: "__WISER_DEVICE_IMAGE_BUTTONPANEL__",
+  BoilerInterface: "__WISER_DEVICE_IMAGE_BOILERINTERFACE__",
+  EVSE: "__WISER_DEVICE_IMAGE_EVSE__",
 });
 const WISER_DEVICE_IMAGE_MATCHERS = [
-  ["RoomStat",/roomstat|roomthermostat/],
-  ["SmartPlug",/smartplug|nhpbplug/],
-  ["TemperatureHumiditySensor",/temperaturehumiditysensor|temphumiditysensor/],
-  ["iTRV",/itrv|radiatorthermostat/],
-  ["UnderFloorHeating",/underfloorheating|underfloorcontroller|ufh/],
-  ["HeatingActuator",/heatingactuator|electricalheatswitch|ehs/],
-  ["DimmableLight",/dimmablelight|dimmer/],
-  ["OnOffLight",/onofflight|loadcontrol|powermicromodule/],
-  ["Shutter",/shutter|shadecontrol/],
-  ["SmokeAlarmDevice",/smokealarm/],
-  ["WaterLeakageSensor",/waterleak|leakagesensor/],
-  ["MotionLightSensor",/motionlightsensor|motionsensor/],
-  ["WindowDoorSensor",/windowdoorsensor|doorwindowsensor/],
-  ["CFMT",/cfmt/],
-  ["PowerTagE",/powertage|powertag/],
-  ["ButtonPanel",/buttonpanel/],
-  ["BoilerInterface",/boilerinterface/],
-  ["EVSE",/evse|evsckt|schneidercharge|evh5/],
-  ["Controller",/controller|heathub|cctfr6311g2|wt714r1s0902/],
+  ["RoomStat", /roomstat|roomthermostat/],
+  ["SmartPlug", /smartplug|nhpbplug/],
+  ["TemperatureHumiditySensor", /temperaturehumiditysensor|temphumiditysensor/],
+  ["iTRV", /itrv|radiatorthermostat/],
+  ["UnderFloorHeating", /underfloorheating|underfloorcontroller|ufh/],
+  ["HeatingActuator", /heatingactuator|electricalheatswitch|ehs/],
+  ["DimmableLight", /dimmablelight|dimmer/],
+  ["OnOffLight", /onofflight|loadcontrol|powermicromodule/],
+  ["Shutter", /shutter|shadecontrol/],
+  ["SmokeAlarmDevice", /smokealarm/],
+  ["WaterLeakageSensor", /waterleak|leakagesensor/],
+  ["MotionLightSensor", /motionlightsensor|motionsensor/],
+  ["WindowDoorSensor", /windowdoorsensor|doorwindowsensor/],
+  ["CFMT", /cfmt/],
+  ["PowerTagE", /powertage|powertag/],
+  ["ButtonPanel", /buttonpanel/],
+  ["BoilerInterface", /boilerinterface/],
+  ["EVSE", /evse|evsckt|schneidercharge|evh5/],
+  ["Controller", /controller|heathub|cctfr6311g2|wt714r1s0902/],
 ];
 const activePanelHubs = new Map();
 const activePanelViews = new Map();
-const rememberedPanelHub = panelId => {
+const rememberedPanelHub = (panelId) => {
   if (!panelId) return undefined;
   try {
-    return window.sessionStorage?.getItem(`${ACTIVE_HUB_STORAGE_PREFIX}${panelId}`)
-      || activePanelHubs.get(panelId);
+    return (
+      window.sessionStorage?.getItem(
+        `${ACTIVE_HUB_STORAGE_PREFIX}${panelId}`,
+      ) || activePanelHubs.get(panelId)
+    );
   } catch (_) {
     return activePanelHubs.get(panelId);
   }
@@ -67,14 +82,17 @@ const rememberPanelHub = (panelId, hub) => {
   if (!panelId || !hub) return;
   activePanelHubs.set(panelId, hub);
   try {
-    window.sessionStorage?.setItem(`${ACTIVE_HUB_STORAGE_PREFIX}${panelId}`, hub);
+    window.sessionStorage?.setItem(
+      `${ACTIVE_HUB_STORAGE_PREFIX}${panelId}`,
+      hub,
+    );
   } catch (_) {}
 };
 
 class WiserRoomsPanel extends HTMLElement {
   constructor() {
     super();
-    this.attachShadow({mode: "open"});
+    this.attachShadow({ mode: "open" });
     this.shadowRoot.innerHTML = `
       <style>
         :host {
@@ -857,15 +875,20 @@ class WiserRoomsPanel extends HTMLElement {
       event.stopPropagation?.();
       this._openDeviceDetail(entityId);
     };
-    this.shadowRoot.getElementById("devices-view").addEventListener("hass-more-info", openDeviceDetail);
+    this.shadowRoot
+      .getElementById("devices-view")
+      .addEventListener("hass-more-info", openDeviceDetail);
     this.shadowRoot
       .getElementById("editor-dialog")
       .addEventListener("closed", () => this._closeEditor());
     this.shadowRoot
       .getElementById("editor-dialog")
       .addEventListener("close-dialog", () => this._closeEditor());
-    for (const button of this.shadowRoot.querySelectorAll?.(".view-button") || []) {
-      button.addEventListener("click", () => this._selectView(button.dataset.view));
+    for (const button of this.shadowRoot.querySelectorAll?.(".view-button") ||
+      []) {
+      button.addEventListener("click", () =>
+        this._selectView(button.dataset.view),
+      );
     }
 
     this._cards = [];
@@ -892,7 +915,7 @@ class WiserRoomsPanel extends HTMLElement {
     const hubs = this._config?.hubs || [];
     const hub = hubs.includes(this._activeHub) ? this._activeHub : hubs[0];
     return hub
-      ? this._t("panel_settings_for_hub", {hub})
+      ? this._t("panel_settings_for_hub", { hub })
       : this._t("panel_settings");
   }
 
@@ -907,8 +930,13 @@ class WiserRoomsPanel extends HTMLElement {
   _localizeControls() {
     const root = this.shadowRoot;
     root.getElementById("panel-title").textContent = this._t("panel_title");
-    root.getElementById("hub-tabs").setAttribute("aria-label", this._t("panel_hubs"));
-    for (const [id, key] of [["menu", "panel_menu"], ["settings", "panel_edit_settings"]]) {
+    root
+      .getElementById("hub-tabs")
+      .setAttribute("aria-label", this._t("panel_hubs"));
+    for (const [id, key] of [
+      ["menu", "panel_menu"],
+      ["settings", "panel_edit_settings"],
+    ]) {
       const element = root.getElementById(id);
       element.setAttribute("aria-label", this._t(key));
       element.title = this._t(key);
@@ -918,9 +946,15 @@ class WiserRoomsPanel extends HTMLElement {
     root.getElementById("cancel").textContent = this._t("panel_cancel");
     root.getElementById("save").textContent = this._t("panel_save");
     root.getElementById("editor-mode").textContent = this._editorModeLabel();
-    root.getElementById("view-navigation").setAttribute("aria-label", this._t("panel_view"));
-    root.getElementById("device-tabs").setAttribute("aria-label", this._t("panel_device_types"));
-    root.getElementById("detail-tabs").setAttribute("aria-label", this._t("panel_device_details"));
+    root
+      .getElementById("view-navigation")
+      .setAttribute("aria-label", this._t("panel_view"));
+    root
+      .getElementById("device-tabs")
+      .setAttribute("aria-label", this._t("panel_device_types"));
+    root
+      .getElementById("detail-tabs")
+      .setAttribute("aria-label", this._t("panel_device_details"));
     const back = root.getElementById("detail-back");
     back.setAttribute("aria-label", this._t("panel_back_to_devices"));
     back.title = this._t("panel_back_to_devices");
@@ -936,7 +970,10 @@ class WiserRoomsPanel extends HTMLElement {
 
   connectedCallback() {
     if (this._mobileMedia?.addEventListener) {
-      this._mobileMedia.addEventListener("change", this._handleMobileMediaChange);
+      this._mobileMedia.addEventListener(
+        "change",
+        this._handleMobileMediaChange,
+      );
     } else {
       this._mobileMedia?.addListener?.(this._handleMobileMediaChange);
     }
@@ -951,7 +988,10 @@ class WiserRoomsPanel extends HTMLElement {
 
   disconnectedCallback() {
     if (this._mobileMedia?.removeEventListener) {
-      this._mobileMedia.removeEventListener("change", this._handleMobileMediaChange);
+      this._mobileMedia.removeEventListener(
+        "change",
+        this._handleMobileMediaChange,
+      );
     } else {
       this._mobileMedia?.removeListener?.(this._handleMobileMediaChange);
     }
@@ -989,8 +1029,11 @@ class WiserRoomsPanel extends HTMLElement {
     if (editing) {
       this._schedulePreviewHass(hass);
     } else {
-      const cards = this._detailEntity ? this._detailCards
-        : this._activeView === "devices" ? this._deviceCards : this._cards;
+      const cards = this._detailEntity
+        ? this._detailCards
+        : this._activeView === "devices"
+          ? this._deviceCards
+          : this._cards;
       for (const card of cards || []) {
         card.hass = hass;
       }
@@ -1008,21 +1051,33 @@ class WiserRoomsPanel extends HTMLElement {
       });
     }
 
-    this.shadowRoot.getElementById("settings").hidden = Boolean(this._detailEntity) || !hass?.user?.is_admin;
-    if (this._detailEntity && (previousHass?.language !== hass?.language
-      || previousHass?.locale?.language !== hass?.locale?.language
-      || this._activeDetailTab === "states" && this._detailShutterComfortSources?.length
-      && (this._detailShutterComfortSources.some(id => previousHass?.states?.[id] !== hass?.states?.[id])
-        || previousHass?.language !== hass?.language
-        || previousHass?.locale?.language !== hass?.locale?.language
-        || previousHass?.config?.time_zone !== hass?.config?.time_zone
-        || previousHass?.entities !== hass?.entities
-        || previousHass?.devices !== hass?.devices))) {
+    this.shadowRoot.getElementById("settings").hidden =
+      Boolean(this._detailEntity) || !hass?.user?.is_admin;
+    if (
+      this._detailEntity &&
+      (previousHass?.language !== hass?.language ||
+        previousHass?.locale?.language !== hass?.locale?.language ||
+        (this._activeDetailTab === "states" &&
+          this._detailShutterComfortSources?.length &&
+          (this._detailShutterComfortSources.some(
+            (id) => previousHass?.states?.[id] !== hass?.states?.[id],
+          ) ||
+            previousHass?.language !== hass?.language ||
+            previousHass?.locale?.language !== hass?.locale?.language ||
+            previousHass?.config?.time_zone !== hass?.config?.time_zone ||
+            previousHass?.entities !== hass?.entities ||
+            previousHass?.devices !== hass?.devices)))
+    ) {
       this._renderDeviceDetail();
     }
     if (this._detailEntity && this._detailNeedsHydration) {
-      const hydrationIdle = this._detailHydrationTimer === undefined && !this._detailHydrationPromise;
-      if (hydrationIdle && (this._detailHydrationAttempts || 0) >= DETAIL_HYDRATION_RETRIES) {
+      const hydrationIdle =
+        this._detailHydrationTimer === undefined &&
+        !this._detailHydrationPromise;
+      if (
+        hydrationIdle &&
+        (this._detailHydrationAttempts || 0) >= DETAIL_HYDRATION_RETRIES
+      ) {
         this._detailHydrationAttempts = 0;
       }
       this._scheduleDetailHydration();
@@ -1036,8 +1091,14 @@ class WiserRoomsPanel extends HTMLElement {
   }
 
   _scheduleDetailHydration(delay = 0) {
-    if (!this._detailEntity || !this._detailNeedsHydration || this._detailHydrationPromise) return;
-    if ((this._detailHydrationAttempts || 0) >= DETAIL_HYDRATION_RETRIES) return;
+    if (
+      !this._detailEntity ||
+      !this._detailNeedsHydration ||
+      this._detailHydrationPromise
+    )
+      return;
+    if ((this._detailHydrationAttempts || 0) >= DETAIL_HYDRATION_RETRIES)
+      return;
     if (this._detailHydrationTimer !== undefined) {
       if (delay) return;
       clearTimeout(this._detailHydrationTimer);
@@ -1055,11 +1116,16 @@ class WiserRoomsPanel extends HTMLElement {
     this._deviceRegistryPromise = undefined;
     this._detailHydrationPromise = Promise.resolve()
       .then(() => this._renderDeviceDetail())
-      .catch(error => console.error("Unable to refresh Wiser device details", error))
+      .catch((error) =>
+        console.error("Unable to refresh Wiser device details", error),
+      )
       .finally(() => {
         this._detailHydrationPromise = undefined;
         if (!this._detailNeedsHydration) return;
-        const delayMs = Math.min(250 * 2 ** Math.min(this._detailHydrationAttempts - 1,3),2000);
+        const delayMs = Math.min(
+          250 * 2 ** Math.min(this._detailHydrationAttempts - 1, 3),
+          2000,
+        );
         this._scheduleDetailHydration(delayMs);
       });
   }
@@ -1081,10 +1147,13 @@ class WiserRoomsPanel extends HTMLElement {
       this._panelId = config.panel_id;
       const hub = this._activeHub || config.hubs[0];
       const remembered = activePanelViews.get(config.panel_id);
-      this._activeView = remembered?.view === "devices" || remembered?.view === "overview"
-        ? remembered.view
-        : this._defaultView(hub);
-      this._activeDeviceType = PANEL_DEVICE_TYPES.includes(remembered?.deviceType)
+      this._activeView =
+        remembered?.view === "devices" || remembered?.view === "overview"
+          ? remembered.view
+          : this._defaultView(hub);
+      this._activeDeviceType = PANEL_DEVICE_TYPES.includes(
+        remembered?.deviceType,
+      )
         ? remembered.deviceType
         : "heating";
     }
@@ -1102,7 +1171,10 @@ class WiserRoomsPanel extends HTMLElement {
     if (view !== "overview" && view !== "devices") return;
     if (this._detailEntity) this._closeDeviceDetail();
     this._activeView = view;
-    activePanelViews.set(this._panelId, {view, deviceType: this._activeDeviceType});
+    activePanelViews.set(this._panelId, {
+      view,
+      deviceType: this._activeDeviceType,
+    });
     this._syncView();
     const cards = view === "devices" ? this._deviceCards : this._cards;
     for (const card of cards || []) if (!card.hidden) card.hass = this._hass;
@@ -1112,12 +1184,16 @@ class WiserRoomsPanel extends HTMLElement {
     if (!PANEL_DEVICE_TYPES.includes(type)) return;
     if (this._detailEntity) this._closeDeviceDetail();
     this._activeDeviceType = type;
-    activePanelViews.set(this._panelId, {view: this._activeView, deviceType: type});
+    activePanelViews.set(this._panelId, {
+      view: this._activeView,
+      deviceType: type,
+    });
     this._deviceCards?.forEach((card, index) => {
       const hub = this._config?.hubs?.[index];
       if (!hub) return;
       card.setConfig(this._deviceCardConfig(hub, type));
-      if (this._activeView === "devices" && hub === this._activeHub) card.hass = this._hass;
+      if (this._activeView === "devices" && hub === this._activeHub)
+        card.hass = this._hass;
     });
     this._renderDeviceTabs(focus);
   }
@@ -1125,7 +1201,10 @@ class WiserRoomsPanel extends HTMLElement {
   _renderDeviceTabs(focus = false) {
     const container = this.shadowRoot?.getElementById("device-tabs");
     if (!container) return;
-    if (!this._deviceTabs || this._deviceTabs.length !== PANEL_DEVICE_TYPES.length) {
+    if (
+      !this._deviceTabs ||
+      this._deviceTabs.length !== PANEL_DEVICE_TYPES.length
+    ) {
       this._deviceTabs = PANEL_DEVICE_TYPES.map((type) => {
         const tab = document.createElement("button");
         tab.type = "button";
@@ -1135,8 +1214,12 @@ class WiserRoomsPanel extends HTMLElement {
         tab.addEventListener("click", () => this._selectDeviceType(type));
         tab.addEventListener("keydown", (event) => {
           let index = PANEL_DEVICE_TYPES.indexOf(type);
-          if (event.key === "ArrowRight") index = (index + 1) % PANEL_DEVICE_TYPES.length;
-          else if (event.key === "ArrowLeft") index = (index + PANEL_DEVICE_TYPES.length - 1) % PANEL_DEVICE_TYPES.length;
+          if (event.key === "ArrowRight")
+            index = (index + 1) % PANEL_DEVICE_TYPES.length;
+          else if (event.key === "ArrowLeft")
+            index =
+              (index + PANEL_DEVICE_TYPES.length - 1) %
+              PANEL_DEVICE_TYPES.length;
           else if (event.key === "Home") index = 0;
           else if (event.key === "End") index = PANEL_DEVICE_TYPES.length - 1;
           else return;
@@ -1154,7 +1237,10 @@ class WiserRoomsPanel extends HTMLElement {
       tab.setAttribute("aria-selected", String(selected));
       tab.tabIndex = selected ? 0 : -1;
     }
-    if (focus) this._deviceTabs[PANEL_DEVICE_TYPES.indexOf(this._activeDeviceType)]?.focus?.();
+    if (focus)
+      this._deviceTabs[
+        PANEL_DEVICE_TYPES.indexOf(this._activeDeviceType)
+      ]?.focus?.();
   }
 
   _syncView() {
@@ -1162,9 +1248,10 @@ class WiserRoomsPanel extends HTMLElement {
     const view = this._activeView === "devices" ? "devices" : "overview";
     const title = this.shadowRoot.getElementById("view-title");
     const subtitle = this.shadowRoot.getElementById("view-subtitle");
-    if (title) title.textContent = this._detailEntity
-      ? this._detailRoomTitle || this._roomName(this._detailEntity)
-      : this._t(`panel_${view}`);
+    if (title)
+      title.textContent = this._detailEntity
+        ? this._detailRoomTitle || this._roomName(this._detailEntity)
+        : this._t(`panel_${view}`);
     if (subtitle) {
       subtitle.textContent = this._detailEntity
         ? ""
@@ -1178,15 +1265,20 @@ class WiserRoomsPanel extends HTMLElement {
     const detailTabs = this.shadowRoot.getElementById("detail-tabs");
     const navigation = this.shadowRoot.getElementById("view-navigation");
     const back = this.shadowRoot.getElementById("detail-back");
-    if (overview) overview.hidden = Boolean(this._detailEntity) || view !== "overview";
-    if (devices) devices.hidden = Boolean(this._detailEntity) || view !== "devices";
+    if (overview)
+      overview.hidden = Boolean(this._detailEntity) || view !== "overview";
+    if (devices)
+      devices.hidden = Boolean(this._detailEntity) || view !== "devices";
     if (detail) detail.hidden = !this._detailEntity;
-    if (deviceTabs) deviceTabs.hidden = Boolean(this._detailEntity) || view !== "devices";
+    if (deviceTabs)
+      deviceTabs.hidden = Boolean(this._detailEntity) || view !== "devices";
     if (detailTabs) detailTabs.hidden = !this._detailEntity;
     if (navigation) navigation.hidden = Boolean(this._detailEntity);
     if (back) back.hidden = !this._detailEntity;
-    this.shadowRoot.getElementById("settings").hidden = Boolean(this._detailEntity) || !this._hass?.user?.is_admin;
-    for (const button of this.shadowRoot.querySelectorAll?.(".view-button") || []) {
+    this.shadowRoot.getElementById("settings").hidden =
+      Boolean(this._detailEntity) || !this._hass?.user?.is_admin;
+    for (const button of this.shadowRoot.querySelectorAll?.(".view-button") ||
+      []) {
       button.setAttribute("aria-pressed", String(button.dataset.view === view));
     }
   }
@@ -1194,118 +1286,204 @@ class WiserRoomsPanel extends HTMLElement {
   _entityName(entityId) {
     const state = this._hass?.states?.[entityId];
     const entry = this._fullRegistryEntries?.get(entityId);
-    const translated = window.WiserRoomsLocalize.entityLabel(this._hass,state,entry);
-    const name = translated || (state
-      ? state.attributes?.name || this._hass?.formatEntityName?.(state) || state.attributes?.friendly_name || entityId
-      : entityId);
+    const translated = window.WiserRoomsLocalize.entityLabel(
+      this._hass,
+      state,
+      entry,
+    );
+    const name =
+      translated ||
+      (state
+        ? state.attributes?.name ||
+          this._hass?.formatEntityName?.(state) ||
+          state.attributes?.friendly_name ||
+          entityId
+        : entityId);
     return unbrandWiserName(name);
   }
 
   _roomName(entityId) {
     const state = this._hass?.states?.[entityId];
-    return unbrandWiserName(state?.attributes?.room || state?.attributes?.name || this._entityName(entityId));
+    return unbrandWiserName(
+      state?.attributes?.room ||
+        state?.attributes?.name ||
+        this._entityName(entityId),
+    );
   }
 
   _isDeviceEntity(entityId) {
-    return Boolean(this._hass?.states?.[entityId])
-      && ["climate","cover","light","switch","water_heater"].includes(entityId.split(".")[0]);
+    return (
+      Boolean(this._hass?.states?.[entityId]) &&
+      ["climate", "cover", "light", "switch", "water_heater"].includes(
+        entityId.split(".")[0],
+      )
+    );
   }
 
   async _registryEntries() {
-    const local = Object.entries(this._hass?.entities || {}).map(([entity_id, entry]) => ({entity_id,...entry}));
+    const local = Object.entries(this._hass?.entities || {}).map(
+      ([entity_id, entry]) => ({ entity_id, ...entry }),
+    );
     if (!this._registryEntriesPromise) {
       this._registryEntriesPromise = Promise.resolve()
-        .then(() => this._hass.callWS({type:"config/entity_registry/list"}))
-        .then(entries => Array.isArray(entries) && entries.length ? entries : local)
+        .then(() => this._hass.callWS({ type: "config/entity_registry/list" }))
+        .then((entries) =>
+          Array.isArray(entries) && entries.length ? entries : local,
+        )
         .catch(() => local);
     }
     const request = this._registryEntriesPromise;
     const entries = await request;
     if (request === this._registryEntriesPromise) {
-      this._fullRegistryEntries = new Map(entries.map(entry=>[entry.entity_id,entry]));
+      this._fullRegistryEntries = new Map(
+        entries.map((entry) => [entry.entity_id, entry]),
+      );
     }
     return entries;
   }
 
   async _deviceContext(entityId) {
     const entries = await this._registryEntries();
-    const selected = entries.find(entry => entry.entity_id === entityId);
-    if (!selected) return {selected:undefined,device:undefined,deviceEntries:[],roomEntries:[],pendingData:true};
+    const selected = entries.find((entry) => entry.entity_id === entityId);
+    if (!selected)
+      return {
+        selected: undefined,
+        device: undefined,
+        deviceEntries: [],
+        roomEntries: [],
+        pendingData: true,
+      };
     const device = await this._deviceRegistryEntry(selected.device_id);
     const areaId = selected.area_id || device?.area_id;
-    const devices = new Map(Object.entries(this._hass?.devices || {})
-      .map(([id,value]) => [id,{id,...value}]));
-    if (device?.id && !devices.has(device.id)) devices.set(device.id,device);
+    const devices = new Map(
+      Object.entries(this._hass?.devices || {}).map(([id, value]) => [
+        id,
+        { id, ...value },
+      ]),
+    );
+    if (device?.id && !devices.has(device.id)) devices.set(device.id, device);
     if (areaId) {
       const registryDevices = await this._deviceRegistryEntries();
-      for (const candidate of registryDevices) devices.set(candidate.id,candidate);
+      for (const candidate of registryDevices)
+        devices.set(candidate.id, candidate);
     }
-    const selectedConfigEntries = new Set([
-      selected.config_entry_id,
-      ...(device?.config_entries || []),
-    ].filter(Boolean));
-    const sameIntegration = entry => {
-      if (selected.platform && entry.platform && entry.platform !== selected.platform) return false;
+    const selectedConfigEntries = new Set(
+      [selected.config_entry_id, ...(device?.config_entries || [])].filter(
+        Boolean,
+      ),
+    );
+    const sameIntegration = (entry) => {
+      if (
+        selected.platform &&
+        entry.platform &&
+        entry.platform !== selected.platform
+      )
+        return false;
       const candidateDevice = devices.get(entry.device_id);
-      const candidateConfigEntries = new Set([
-        entry.config_entry_id,
-        ...(candidateDevice?.config_entries || []),
-      ].filter(Boolean));
+      const candidateConfigEntries = new Set(
+        [
+          entry.config_entry_id,
+          ...(candidateDevice?.config_entries || []),
+        ].filter(Boolean),
+      );
       if (selectedConfigEntries.size && candidateConfigEntries.size) {
-        return [...candidateConfigEntries].some(id => selectedConfigEntries.has(id));
+        return [...candidateConfigEntries].some((id) =>
+          selectedConfigEntries.has(id),
+        );
       }
       if (selected.platform && entry.platform) return true;
       return entry.device_id === selected.device_id;
     };
     // Battery Notes hides the original battery and attaches Battery+ to the
     // same physical device. Admit that replacement, not unrelated integrations.
-    const batteryReplacements = new Set(entries.filter(entry => {
-      if (selected.platform !== "wiser" || entry.platform !== "battery_notes"
-        || entry.translation_key !== "battery_plus" || !entry.device_id
-        || !entry.entity_id.startsWith("sensor.")) return false;
-      const sourceId = entry.options?.battery_notes?.entity_id;
-      const sources = entries.filter(source => source.platform === "wiser"
-        && source.device_id === entry.device_id
-        && source.entity_id.startsWith("sensor.")
-        && (source.translation_key === "battery"
-          || this._hass.states?.[source.entity_id]?.attributes?.device_class === "battery")
-        && sameIntegration(source));
-      const source = sourceId
-        ? sources.find(source => source.entity_id === sourceId)
-        : sources.length === 1 ? sources[0] : undefined;
-      return source?.hidden_by === "integration" && !source.disabled_by;
-    }).map(entry => entry.entity_id));
-    const eligible = entry => !entry.hidden_by
-      && !entry.disabled_by
-      && (sameIntegration(entry) || batteryReplacements.has(entry.entity_id));
-    const usable = entry => this._hass.states?.[entry.entity_id] && eligible(entry);
-    const deviceEntries = entries.filter(entry => entry.device_id === selected.device_id && usable(entry));
+    const batteryReplacements = new Set(
+      entries
+        .filter((entry) => {
+          if (
+            selected.platform !== "wiser" ||
+            entry.platform !== "battery_notes" ||
+            entry.translation_key !== "battery_plus" ||
+            !entry.device_id ||
+            !entry.entity_id.startsWith("sensor.")
+          )
+            return false;
+          const sourceId = entry.options?.battery_notes?.entity_id;
+          const sources = entries.filter(
+            (source) =>
+              source.platform === "wiser" &&
+              source.device_id === entry.device_id &&
+              source.entity_id.startsWith("sensor.") &&
+              (source.translation_key === "battery" ||
+                this._hass.states?.[source.entity_id]?.attributes
+                  ?.device_class === "battery") &&
+              sameIntegration(source),
+          );
+          const source = sourceId
+            ? sources.find((source) => source.entity_id === sourceId)
+            : sources.length === 1
+              ? sources[0]
+              : undefined;
+          return source?.hidden_by === "integration" && !source.disabled_by;
+        })
+        .map((entry) => entry.entity_id),
+    );
+    const eligible = (entry) =>
+      !entry.hidden_by &&
+      !entry.disabled_by &&
+      (sameIntegration(entry) || batteryReplacements.has(entry.entity_id));
+    const usable = (entry) =>
+      this._hass.states?.[entry.entity_id] && eligible(entry);
+    const deviceEntries = entries.filter(
+      (entry) => entry.device_id === selected.device_id && usable(entry),
+    );
     const roomEntries = areaId
-      ? entries.filter(entry => usable(entry)
-        && (entry.area_id || devices.get(entry.device_id)?.area_id) === areaId)
+      ? entries.filter(
+          (entry) =>
+            usable(entry) &&
+            (entry.area_id || devices.get(entry.device_id)?.area_id) === areaId,
+        )
       : deviceEntries;
     const expectedEntries = areaId
-      ? entries.filter(entry => eligible(entry)
-        && (entry.area_id || devices.get(entry.device_id)?.area_id) === areaId)
-      : entries.filter(entry => entry.device_id === selected.device_id && eligible(entry));
-    const pendingData = !device || expectedEntries.some(entry => !this._hass.states?.[entry.entity_id]);
-    return {selected,device,devices,areaId,deviceEntries,roomEntries,pendingData};
+      ? entries.filter(
+          (entry) =>
+            eligible(entry) &&
+            (entry.area_id || devices.get(entry.device_id)?.area_id) === areaId,
+        )
+      : entries.filter(
+          (entry) => entry.device_id === selected.device_id && eligible(entry),
+        );
+    const pendingData =
+      !device ||
+      expectedEntries.some((entry) => !this._hass.states?.[entry.entity_id]);
+    return {
+      selected,
+      device,
+      devices,
+      areaId,
+      deviceEntries,
+      roomEntries,
+      pendingData,
+    };
   }
 
   _renderDetailTabs(focus = false) {
     const container = this.shadowRoot.getElementById("detail-tabs");
     if (!this._detailTabs) {
-      this._detailTabs = DEVICE_DETAIL_TABS.map(tabName => {
+      this._detailTabs = DEVICE_DETAIL_TABS.map((tabName) => {
         const tab = document.createElement("button");
         tab.type = "button";
         tab.className = "detail-tab";
         tab.dataset.detailTab = tabName;
         tab.setAttribute("role", "tab");
         tab.addEventListener("click", () => this._selectDetailTab(tabName));
-        tab.addEventListener("keydown", event => {
+        tab.addEventListener("keydown", (event) => {
           let index = DEVICE_DETAIL_TABS.indexOf(tabName);
-          if (event.key === "ArrowRight") index = (index + 1) % DEVICE_DETAIL_TABS.length;
-          else if (event.key === "ArrowLeft") index = (index + DEVICE_DETAIL_TABS.length - 1) % DEVICE_DETAIL_TABS.length;
+          if (event.key === "ArrowRight")
+            index = (index + 1) % DEVICE_DETAIL_TABS.length;
+          else if (event.key === "ArrowLeft")
+            index =
+              (index + DEVICE_DETAIL_TABS.length - 1) %
+              DEVICE_DETAIL_TABS.length;
           else if (event.key === "Home") index = 0;
           else if (event.key === "End") index = DEVICE_DETAIL_TABS.length - 1;
           else return;
@@ -1319,13 +1497,17 @@ class WiserRoomsPanel extends HTMLElement {
     for (const tab of this._detailTabs) {
       const name = tab.dataset.detailTab;
       const selected = name === this._activeDetailTab;
-      tab.textContent = name === "control"
-        ? this._t(this._detailDeviceTabLabel(this._detailEntity))
-        : this._t(`panel_detail_${name}`);
+      tab.textContent =
+        name === "control"
+          ? this._t(this._detailDeviceTabLabel(this._detailEntity))
+          : this._t(`panel_detail_${name}`);
       tab.setAttribute("aria-selected", String(selected));
       tab.tabIndex = selected ? 0 : -1;
     }
-    if (focus) this._detailTabs[DEVICE_DETAIL_TABS.indexOf(this._activeDetailTab)]?.focus?.();
+    if (focus)
+      this._detailTabs[
+        DEVICE_DETAIL_TABS.indexOf(this._activeDetailTab)
+      ]?.focus?.();
   }
 
   async _openDeviceDetail(entityId) {
@@ -1349,7 +1531,8 @@ class WiserRoomsPanel extends HTMLElement {
     this._detailCards = [];
     this.shadowRoot.getElementById("device-detail").replaceChildren();
     this._syncView();
-    const cards = this._activeView === "devices" ? this._deviceCards : this._cards;
+    const cards =
+      this._activeView === "devices" ? this._deviceCards : this._cards;
     for (const card of cards || []) if (!card.hidden) card.hass = this._hass;
   }
 
@@ -1361,23 +1544,27 @@ class WiserRoomsPanel extends HTMLElement {
   }
 
   _detailDeviceType(entityId) {
-    return {
-      climate:"heating",
-      water_heater:"hot_water",
-      switch:"plugs",
-      light:"lights",
-      cover:"shutters",
-    }[entityId?.split(".")[0]] || this._activeDeviceType;
+    return (
+      {
+        climate: "heating",
+        water_heater: "hot_water",
+        switch: "plugs",
+        light: "lights",
+        cover: "shutters",
+      }[entityId?.split(".")[0]] || this._activeDeviceType
+    );
   }
 
   _detailDeviceTabLabel(entityId) {
-    return {
-      climate:"panel_detail_heating",
-      water_heater:"panel_detail_hot_water",
-      switch:"panel_detail_appliance",
-      light:"panel_detail_light",
-      cover:"panel_detail_shutter",
-    }[entityId?.split(".")[0]] || this._detailDeviceType(entityId);
+    return (
+      {
+        climate: "panel_detail_heating",
+        water_heater: "panel_detail_hot_water",
+        switch: "panel_detail_appliance",
+        light: "panel_detail_light",
+        cover: "panel_detail_shutter",
+      }[entityId?.split(".")[0]] || this._detailDeviceType(entityId)
+    );
   }
 
   async _ensureEntityTranslations() {
@@ -1390,12 +1577,17 @@ class WiserRoomsPanel extends HTMLElement {
     if (typeof window.loadCardHelpers === "function") {
       try {
         const helpers = await window.loadCardHelpers();
-        if (typeof helpers?.createCardElement === "function") card = helpers.createCardElement(config);
+        if (typeof helpers?.createCardElement === "function")
+          card = helpers.createCardElement(config);
       } catch {}
     }
     if (!card) {
-      const tag = config.type === "entities" ? "hui-entities-card"
-        : config.type === "logbook" ? "hui-logbook-card" : undefined;
+      const tag =
+        config.type === "entities"
+          ? "hui-entities-card"
+          : config.type === "logbook"
+            ? "hui-logbook-card"
+            : undefined;
       if (tag && customElements.get(tag)) {
         try {
           card = document.createElement(tag);
@@ -1411,17 +1603,24 @@ class WiserRoomsPanel extends HTMLElement {
   }
 
   _fallbackEntityCard(config) {
-    if (config.type !== "entities" || !Array.isArray(config.entities)) return undefined;
+    if (config.type !== "entities" || !Array.isArray(config.entities))
+      return undefined;
     const card = document.createElement("div");
     card.className = "detail-entity-card";
     card.config = config;
     let hass;
-    const openMoreInfo = entityId => card.dispatchEvent?.(new CustomEvent("hass-more-info", {
-      bubbles:true,composed:true,detail:{entityId},
-    }));
-    const callService = (domain,service,data) => hass?.callService?.(domain,service,data);
+    const openMoreInfo = (entityId) =>
+      card.dispatchEvent?.(
+        new CustomEvent("hass-more-info", {
+          bubbles: true,
+          composed: true,
+          detail: { entityId },
+        }),
+      );
+    const callService = (domain, service, data) =>
+      hass?.callService?.(domain, service, data);
     const render = () => {
-      const rows = config.entities.map(item => {
+      const rows = config.entities.map((item) => {
         const entityId = typeof item === "string" ? item : item.entity;
         const state = hass?.states?.[entityId];
         const row = document.createElement("div");
@@ -1432,95 +1631,163 @@ class WiserRoomsPanel extends HTMLElement {
         const name = document.createElement("button");
         name.type = "button";
         name.className = "detail-entity-name";
-        name.textContent = typeof item === "object" && item.name || this._entityName(entityId);
-        name.addEventListener("click",() => openMoreInfo(entityId));
+        name.textContent =
+          (typeof item === "object" && item.name) || this._entityName(entityId);
+        name.addEventListener("click", () => openMoreInfo(entityId));
         const domain = entityId.split(".")[0];
         let value;
         if (domain === "switch") {
           value = document.createElement("input");
           value.type = "checkbox";
           value.checked = state?.state === "on";
-          value.addEventListener("change",() => callService("switch",value.checked ? "turn_on" : "turn_off",{entity_id:entityId}));
-        } else if (domain === "select" && Array.isArray(state?.attributes?.options)) {
+          value.addEventListener("change", () =>
+            callService("switch", value.checked ? "turn_on" : "turn_off", {
+              entity_id: entityId,
+            }),
+          );
+        } else if (
+          domain === "select" &&
+          Array.isArray(state?.attributes?.options)
+        ) {
           value = document.createElement("select");
           for (const optionValue of state.attributes.options) {
             const option = document.createElement("option");
             option.value = optionValue;
-            option.textContent = hass?.formatEntityState?.({...state,state:optionValue})
-              || this._attributeValue(optionValue,"current_state");
+            option.textContent =
+              hass?.formatEntityState?.({ ...state, state: optionValue }) ||
+              this._attributeValue(optionValue, "current_state");
             option.selected = optionValue === state.state;
             value.append(option);
           }
-          value.addEventListener("change",() => callService("select","select_option",{entity_id:entityId,option:value.value}));
+          value.addEventListener("change", () =>
+            callService("select", "select_option", {
+              entity_id: entityId,
+              option: value.value,
+            }),
+          );
         } else if (domain === "number") {
           value = document.createElement("input");
           value.type = "number";
           value.value = state?.state;
-          if (state?.attributes?.min !== undefined) value.min = state.attributes.min;
-          if (state?.attributes?.max !== undefined) value.max = state.attributes.max;
-          if (state?.attributes?.step !== undefined) value.step = state.attributes.step;
-          value.addEventListener("change",() => callService("number","set_value",{entity_id:entityId,value:Number(value.value)}));
+          if (state?.attributes?.min !== undefined)
+            value.min = state.attributes.min;
+          if (state?.attributes?.max !== undefined)
+            value.max = state.attributes.max;
+          if (state?.attributes?.step !== undefined)
+            value.step = state.attributes.step;
+          value.addEventListener("change", () =>
+            callService("number", "set_value", {
+              entity_id: entityId,
+              value: Number(value.value),
+            }),
+          );
         } else if (domain === "button") {
           value = document.createElement("button");
           value.type = "button";
-          value.textContent = window.WiserRoomsLocalize.localize(hass,"press");
-          value.addEventListener("click",() => callService("button","press",{entity_id:entityId}));
+          value.textContent = window.WiserRoomsLocalize.localize(hass, "press");
+          value.addEventListener("click", () =>
+            callService("button", "press", { entity_id: entityId }),
+          );
         } else {
           value = document.createElement("span");
           value.className = "detail-entity-value";
-          value.textContent = state ? hass?.formatEntityState?.(state) || state.state : "";
+          value.textContent = state
+            ? hass?.formatEntityState?.(state) || state.state
+            : "";
         }
-        row.append(icon,name,value);
+        row.append(icon, name, value);
         return row;
       });
       card.replaceChildren(...rows);
     };
-    Object.defineProperty(card,"hass",{
-      configurable:true,
-      get:() => hass,
-      set:value => { hass = value; render(); },
+    Object.defineProperty(card, "hass", {
+      configurable: true,
+      get: () => hass,
+      set: (value) => {
+        hass = value;
+        render();
+      },
     });
     card.hass = this._hass;
     return card;
   }
 
   _isClimateDevice(device) {
-    return new Set(["room","controller","roomstat","temperaturehumiditysensor","itrv","underfloorheating","heatingactuator","cfmt","boilerinterface"])
-      .has(String(device?.model || "").toLowerCase());
+    return new Set([
+      "room",
+      "controller",
+      "roomstat",
+      "temperaturehumiditysensor",
+      "itrv",
+      "underfloorheating",
+      "heatingactuator",
+      "cfmt",
+      "boilerinterface",
+    ]).has(String(device?.model || "").toLowerCase());
   }
 
   _climateRoomContext(context) {
     if (this._detailEntity?.split(".")[0] !== "climate") return undefined;
-    const entries = context.roomEntries.filter(entry => this._isClimateDevice(context.devices?.get(entry.device_id)));
-    const deviceIds = [...new Set(entries.map(entry => entry.device_id))];
-    const devices = deviceIds.map(id => context.devices?.get(id)).filter(Boolean);
-    const physicalDevices = devices.filter(device => !["room","controller"].includes(String(device.model || "").toLowerCase()));
+    const entries = context.roomEntries.filter((entry) =>
+      this._isClimateDevice(context.devices?.get(entry.device_id)),
+    );
+    const deviceIds = [...new Set(entries.map((entry) => entry.device_id))];
+    const devices = deviceIds
+      .map((id) => context.devices?.get(id))
+      .filter(Boolean);
+    const physicalDevices = devices.filter(
+      (device) =>
+        !["room", "controller"].includes(
+          String(device.model || "").toLowerCase(),
+        ),
+    );
     const signalStates = new Map();
     for (const entry of entries) {
       const state = this._hass.states?.[entry.entity_id];
-      if (state?.attributes?.zigbee_channel !== undefined
-        || state?.attributes?.displayed_signal_strength !== undefined) {
-        signalStates.set(entry.device_id,state);
+      if (
+        state?.attributes?.zigbee_channel !== undefined ||
+        state?.attributes?.displayed_signal_strength !== undefined
+      ) {
+        signalStates.set(entry.device_id, state);
       }
     }
-    return {entries,devices,physicalDevices,signalStates};
+    return { entries, devices, physicalDevices, signalStates };
   }
 
   _climateProductDevice(climate) {
-    const priority = ["roomstat","temperaturehumiditysensor","itrv","cfmt","underfloorheating","heatingactuator","boilerinterface"];
-    return [...(climate?.physicalDevices || [])].sort((left,right) => {
-      const leftIndex = priority.indexOf(String(left?.model || "").toLowerCase());
-      const rightIndex = priority.indexOf(String(right?.model || "").toLowerCase());
-      return (leftIndex < 0 ? priority.length : leftIndex) - (rightIndex < 0 ? priority.length : rightIndex);
+    const priority = [
+      "roomstat",
+      "temperaturehumiditysensor",
+      "itrv",
+      "cfmt",
+      "underfloorheating",
+      "heatingactuator",
+      "boilerinterface",
+    ];
+    return [...(climate?.physicalDevices || [])].sort((left, right) => {
+      const leftIndex = priority.indexOf(
+        String(left?.model || "").toLowerCase(),
+      );
+      const rightIndex = priority.indexOf(
+        String(right?.model || "").toLowerCase(),
+      );
+      return (
+        (leftIndex < 0 ? priority.length : leftIndex) -
+        (rightIndex < 0 ? priority.length : rightIndex)
+      );
     })[0];
   }
 
   _deviceSectionHeading(device) {
     const heading = document.createElement("h4");
     heading.className = "detail-device-heading";
-    const name = unbrandWiserName(device?.name_by_user || device?.name || device?.model);
-    heading.textContent = !device?.name_by_user && name.toLowerCase() === "room"
-      ? this._t("room_type") || name : name;
+    const name = unbrandWiserName(
+      device?.name_by_user || device?.name || device?.model,
+    );
+    heading.textContent =
+      !device?.name_by_user && name.toLowerCase() === "room"
+        ? this._t("room_type") || name
+        : name;
     return heading;
   }
 
@@ -1536,10 +1803,14 @@ class WiserRoomsPanel extends HTMLElement {
     ]
       .map(unbrandWiserName)
       .filter(Boolean)
-      .sort((left,right) => right.length - left.length);
-    const prefix = deviceNames.find(name => entityName.length > name.length
-      && entityName.slice(0,name.length).toLocaleLowerCase() === name.toLocaleLowerCase()
-      && /^\s+/.test(entityName.slice(name.length)));
+      .sort((left, right) => right.length - left.length);
+    const prefix = deviceNames.find(
+      (name) =>
+        entityName.length > name.length &&
+        entityName.slice(0, name.length).toLocaleLowerCase() ===
+          name.toLocaleLowerCase() &&
+        /^\s+/.test(entityName.slice(name.length)),
+    );
     if (!prefix) return entityName;
     const shortName = entityName.slice(prefix.length).trimStart();
     return `${shortName.charAt(0).toLocaleUpperCase()}${shortName.slice(1)}`;
@@ -1565,9 +1836,10 @@ class WiserRoomsPanel extends HTMLElement {
   }
 
   _detailProductImage(state, device) {
-    const configuredPicture = state?.attributes?.entity_picture
-      || device?.image_url
-      || device?.entity_picture;
+    const configuredPicture =
+      state?.attributes?.entity_picture ||
+      device?.image_url ||
+      device?.entity_picture;
     if (configuredPicture) return configuredPicture;
     const products = [
       state?.attributes?.product_type,
@@ -1575,8 +1847,16 @@ class WiserRoomsPanel extends HTMLElement {
       state?.attributes?.product_identifier,
       device?.model,
       device?.name,
-    ].filter(Boolean).map(value => String(value).toLowerCase().replaceAll(/[^a-z0-9]/g,""));
-    const match = WISER_DEVICE_IMAGE_MATCHERS.find(([,matcher]) => products.some(product => matcher.test(product)));
+    ]
+      .filter(Boolean)
+      .map((value) =>
+        String(value)
+          .toLowerCase()
+          .replaceAll(/[^a-z0-9]/g, ""),
+      );
+    const match = WISER_DEVICE_IMAGE_MATCHERS.find(([, matcher]) =>
+      products.some((product) => matcher.test(product)),
+    );
     return match ? WISER_DEVICE_IMAGES[match[0]] : undefined;
   }
 
@@ -1587,18 +1867,18 @@ class WiserRoomsPanel extends HTMLElement {
     const icon = document.createElement("ha-state-icon");
     icon.hass = this._hass;
     icon.stateObj = state;
-    const imageSource = this._detailProductImage(state,device);
+    const imageSource = this._detailProductImage(state, device);
     if (imageSource) {
       const image = document.createElement("img");
       image.className = "detail-device-image";
       image.alt = device?.model || this._roomName(entityId);
       image.src = imageSource;
       icon.hidden = true;
-      image.addEventListener("error",() => {
+      image.addEventListener("error", () => {
         image.hidden = true;
         icon.hidden = false;
       });
-      summary.append(image,icon);
+      summary.append(image, icon);
     } else {
       summary.append(icon);
     }
@@ -1606,195 +1886,365 @@ class WiserRoomsPanel extends HTMLElement {
   }
 
   _detailAttributeRows(attributes, keys) {
-    const state = Object.values(this._hass.states || {}).find(item => item.attributes === attributes);
+    const state = Object.values(this._hass.states || {}).find(
+      (item) => item.attributes === attributes,
+    );
     return keys
-      .filter(key => attributes[key] !== undefined && attributes[key] !== ""
-        && (attributes[key] !== null || ["window_state","floor_sensor_state","control_output_state"].includes(key)))
-      .map(key => [key,this._attributeLabel(key,this._detailAttributeSources?.get(key) || state),
-        this._attributeValue(attributes[key],key,this._detailAttributeSources?.get(key) || state)]);
+      .filter(
+        (key) =>
+          attributes[key] !== undefined &&
+          attributes[key] !== "" &&
+          (attributes[key] !== null ||
+            [
+              "window_state",
+              "floor_sensor_state",
+              "control_output_state",
+            ].includes(key)),
+      )
+      .map((key) => [
+        key,
+        this._attributeLabel(
+          key,
+          this._detailAttributeSources?.get(key) || state,
+        ),
+        this._attributeValue(
+          attributes[key],
+          key,
+          this._detailAttributeSources?.get(key) || state,
+        ),
+      ]);
   }
 
   _availableAttributeKeys(attributes, predicate) {
-    return Object.keys(attributes).filter(key => ![
-      "friendly_name","icon","entity_picture","unit_of_measurement","device_class","state_class",
-      "supported_features","hvac_modes","hvac_action","preset_modes","preset_mode","fan_modes","fan_mode",
-      "swing_modes","swing_mode","min_temp","max_temp","target_temp_step","current_temperature","temperature",
-      "target_temp_high","target_temp_low","current_position","current_cover_position","current_tilt_position",
-      "brightness","color_mode","supported_color_modes","effect_list","effect",
-    ].includes(key) && predicate(key));
+    return Object.keys(attributes).filter(
+      (key) =>
+        ![
+          "friendly_name",
+          "icon",
+          "entity_picture",
+          "unit_of_measurement",
+          "device_class",
+          "state_class",
+          "supported_features",
+          "hvac_modes",
+          "hvac_action",
+          "preset_modes",
+          "preset_mode",
+          "fan_modes",
+          "fan_mode",
+          "swing_modes",
+          "swing_mode",
+          "min_temp",
+          "max_temp",
+          "target_temp_step",
+          "current_temperature",
+          "temperature",
+          "target_temp_high",
+          "target_temp_low",
+          "current_position",
+          "current_cover_position",
+          "current_tilt_position",
+          "brightness",
+          "color_mode",
+          "supported_color_modes",
+          "effect_list",
+          "effect",
+        ].includes(key) && predicate(key),
+    );
   }
 
   _scheduleAttributeKeys(attributes) {
-    return this._availableAttributeKeys(attributes,key => key === "schedule_id"
-      || key === "schedule_name"
-      || key === "next_day_change"
-      || key.startsWith("next_schedule_")
-      || key.startsWith("current_schedule_"));
+    return this._availableAttributeKeys(
+      attributes,
+      (key) =>
+        key === "schedule_id" ||
+        key === "schedule_name" ||
+        key === "next_day_change" ||
+        key.startsWith("next_schedule_") ||
+        key.startsWith("current_schedule_"),
+    );
   }
 
   _positionAttributeKeys(attributes) {
-    return this._availableAttributeKeys(attributes,key => /(position|lift|tilt|brightness)/.test(key)
-      && !/(supported|time|angle|summer_comfort|seasonal|comfort_position)/.test(key));
+    return this._availableAttributeKeys(
+      attributes,
+      (key) =>
+        /(position|lift|tilt|brightness)/.test(key) &&
+        !/(supported|time|angle|summer_comfort|seasonal|comfort_position)/.test(
+          key,
+        ),
+    );
   }
 
   _seasonalComfortAttributeKeys(attributes) {
-    return this._availableAttributeKeys(attributes,key => /(seasonal|summer_comfort|comfort_position|facade|covering_type|thermostat|derogation)/.test(key));
+    return this._availableAttributeKeys(attributes, (key) =>
+      /(seasonal|summer_comfort|comfort_position|facade|covering_type|thermostat|derogation)/.test(
+        key,
+      ),
+    );
   }
 
   _shutterComfortAttributes(context, entityId) {
     const attributes = {};
     this._detailAttributeSources = new Map();
     this._detailShutterComfortSources = [entityId];
-    const available = state => state && !["unknown","unavailable"].includes(state.state);
-    const addAttributes = state => {
+    const available = (state) =>
+      state && !["unknown", "unavailable"].includes(state.state);
+    const addAttributes = (state) => {
       if (available(state)) {
-        Object.assign(attributes,state.attributes);
-        for (const key of Object.keys(state.attributes || {})) this._detailAttributeSources.set(key,state);
+        Object.assign(attributes, state.attributes);
+        for (const key of Object.keys(state.attributes || {}))
+          this._detailAttributeSources.set(key, state);
       }
     };
     addAttributes(this._hass.states?.[entityId]);
-    for (const mode of ["summer","seasonal"]) {
+    for (const mode of ["summer", "seasonal"]) {
       const key = `respect_${mode}_comfort`;
-      const entry = context.deviceEntries.find(entry => entry.entity_id.startsWith("switch.")
-        && entry.device_id === context.selected?.device_id
-        && (!context.selected?.config_entry_id || !entry.config_entry_id || entry.config_entry_id === context.selected.config_entry_id)
-        && (entry.translation_key === key || Object.hasOwn(this._hass.states?.[entry.entity_id]?.attributes || {},key)));
+      const entry = context.deviceEntries.find(
+        (entry) =>
+          entry.entity_id.startsWith("switch.") &&
+          entry.device_id === context.selected?.device_id &&
+          (!context.selected?.config_entry_id ||
+            !entry.config_entry_id ||
+            entry.config_entry_id === context.selected.config_entry_id) &&
+          (entry.translation_key === key ||
+            Object.hasOwn(
+              this._hass.states?.[entry.entity_id]?.attributes || {},
+              key,
+            )),
+      );
       const state = entry && this._hass.states?.[entry.entity_id];
       if (!state) continue;
       this._detailShutterComfortSources.push(entry.entity_id);
       addAttributes(state);
-      this._detailAttributeSources.set(key,state);
-      attributes[key] = ["on","off"].includes(state.state)
+      this._detailAttributeSources.set(key, state);
+      attributes[key] = ["on", "off"].includes(state.state)
         ? state.state === "on"
-        : this._hass.formatEntityState?.(state) || this._t(state.state) || state.state;
+        : this._hass.formatEntityState?.(state) ||
+          this._t(state.state) ||
+          state.state;
     }
     return attributes;
   }
 
   _shutterComfortOverrideUntil(value) {
-    if (value === false || value === 0 || value === "0") return this._t("no_override");
-    if (!["number","string"].includes(typeof value) || String(value).trim() === "") return undefined;
+    if (value === false || value === 0 || value === "0")
+      return this._t("no_override");
+    if (
+      !["number", "string"].includes(typeof value) ||
+      String(value).trim() === ""
+    )
+      return undefined;
     const timestamp = Number(value);
     if (!Number.isFinite(timestamp) || timestamp < 0) return undefined;
     const date = new Date(timestamp < 1e12 ? timestamp * 1000 : timestamp);
     if (Number.isNaN(date.getTime())) return undefined;
     if (date.getTime() <= Date.now()) return this._t("no_override");
     // HA's timestamp formatter owns the user's time format and server/local timezone choice.
-    const display = {entity_id:"sensor.wiser_override_end",state:date.toISOString(),attributes:{device_class:"timestamp"}};
+    const display = {
+      entity_id: "sensor.wiser_override_end",
+      state: date.toISOString(),
+      attributes: { device_class: "timestamp" },
+    };
     const native = this._hass.formatEntityState?.(display);
     if (native && native !== display.state) return native;
     // Keep an Intl fallback for preview contexts that do not provide HA formatters.
     const locale = this._hass.locale || {};
-    const language = (locale.language || this._hass.language || "en-US").replaceAll("_","-");
-    const amPm = locale.time_format === "12" || (locale.time_format !== "24" && new Intl.DateTimeFormat(
-      locale.time_format === "system" ? undefined : language,{hour:"numeric"},
-    ).resolvedOptions().hour12 === true);
-    return new Intl.DateTimeFormat(language,{
-      dateStyle:"short",timeStyle:"short",hourCycle:amPm ? "h12" : "h23",
-      ...(locale.time_zone !== "local" && this._hass.config?.time_zone ? {timeZone:this._hass.config.time_zone} : {}),
+    const language = (
+      locale.language ||
+      this._hass.language ||
+      "en-US"
+    ).replaceAll("_", "-");
+    const amPm =
+      locale.time_format === "12" ||
+      (locale.time_format !== "24" &&
+        new Intl.DateTimeFormat(
+          locale.time_format === "system" ? undefined : language,
+          { hour: "numeric" },
+        ).resolvedOptions().hour12 === true);
+    return new Intl.DateTimeFormat(language, {
+      dateStyle: "short",
+      timeStyle: "short",
+      hourCycle: amPm ? "h12" : "h23",
+      ...(locale.time_zone !== "local" && this._hass.config?.time_zone
+        ? { timeZone: this._hass.config.time_zone }
+        : {}),
     }).format(date);
   }
 
   _shutterComfortGroup(context, entityId) {
-    const attributes = this._shutterComfortAttributes(context,entityId);
+    const attributes = this._shutterComfortAttributes(context, entityId);
     const fields = [
-      "respect_seasonal_comfort", "respect_summer_comfort", "room_temperature_name",
-      "room_with_temperature_sensor", "use_average_temperature", "covering_type",
-      "facade", "seasonal_target_lift", "summer_comfort_lift", "summer_comfort_tilt",
+      "respect_seasonal_comfort",
+      "respect_summer_comfort",
+      "room_temperature_name",
+      "room_with_temperature_sensor",
+      "use_average_temperature",
+      "covering_type",
+      "facade",
+      "seasonal_target_lift",
+      "summer_comfort_lift",
+      "summer_comfort_tilt",
       "seasonal_derogation_utc_timestamp",
     ];
     const rows = [];
     for (const key of fields) {
       const rawValue = attributes[key];
-      if (rawValue === undefined || rawValue === null || rawValue === "") continue;
+      if (rawValue === undefined || rawValue === null || rawValue === "")
+        continue;
       const source = this._detailAttributeSources.get(key);
-      let value = this._attributeValue(rawValue,key,source);
+      let value = this._attributeValue(rawValue, key, source);
       if (key === "room_with_temperature_sensor") {
         if (attributes.room_temperature_name) continue;
-        value = [0,"0"].includes(rawValue) ? this._t("panel_comfort_unassigned")
-          : this._t("panel_comfort_room_id",{id:value});
+        value = [0, "0"].includes(rawValue)
+          ? this._t("panel_comfort_unassigned")
+          : this._t("panel_comfort_room_id", { id: value });
       } else if (key === "seasonal_derogation_utc_timestamp") {
         value = this._shutterComfortOverrideUntil(rawValue);
-      } else if (["seasonal_target_lift","summer_comfort_lift","summer_comfort_tilt"].includes(key)
-        && typeof rawValue === "number" && Number.isFinite(rawValue)) {
+      } else if (
+        [
+          "seasonal_target_lift",
+          "summer_comfort_lift",
+          "summer_comfort_tilt",
+        ].includes(key) &&
+        typeof rawValue === "number" &&
+        Number.isFinite(rawValue)
+      ) {
         value = `${value} %`;
       }
-      if (value !== undefined) rows.push([key,this._attributeLabel(key,source),value]);
+      if (value !== undefined)
+        rows.push([key, this._attributeLabel(key, source), value]);
     }
-    return rows.length ? this._identificationGroup("panel_seasonal_comfort",rows).section : undefined;
+    return rows.length
+      ? this._identificationGroup("panel_seasonal_comfort", rows).section
+      : undefined;
   }
 
   _stateAttributeKeys(attributes) {
     // Cover state already describes open/closed/moving; do not repeat API mirrors.
     const cover = this._detailEntity?.startsWith("cover.");
-    return this._availableAttributeKeys(attributes,key => !(cover && ["is_open","is_closed","lift_movement","tilt_movement"].includes(key)) && /^(is_|current_state$|target_state$|window_state$|control_output_state$|output_state$|manual_state$|scheduled_state$|control_source$|heating_rate$|demand_type$|percentage_demand$|boost_|comfort_mode_score$|displayed_setpoint$|floor_sensor_state$|occupancy$|lift_movement$|tilt_movement$)/.test(key)
-      && !/(supported|schedule)/.test(key));
+    return this._availableAttributeKeys(
+      attributes,
+      (key) =>
+        !(
+          cover &&
+          ["is_open", "is_closed", "lift_movement", "tilt_movement"].includes(
+            key,
+          )
+        ) &&
+        /^(is_|current_state$|target_state$|window_state$|control_output_state$|output_state$|manual_state$|scheduled_state$|control_source$|heating_rate$|demand_type$|percentage_demand$|boost_|comfort_mode_score$|displayed_setpoint$|floor_sensor_state$|occupancy$|lift_movement$|tilt_movement$)/.test(
+          key,
+        ) &&
+        !/(supported|schedule)/.test(key),
+    );
   }
 
   _statusEntryGroupKey(entry) {
     const state = this._hass.states?.[entry.entity_id];
-    const explicit = state?.attributes?.device_class || entry.device_class || entry.original_device_class;
+    const explicit =
+      state?.attributes?.device_class ||
+      entry.device_class ||
+      entry.original_device_class;
     if (explicit) return String(explicit).toLowerCase();
-    const text = `${entry.entity_id} ${state?.attributes?.friendly_name || ""}`.toLowerCase();
-    return ["battery","temperature","humidity","demand","signal","window","valve","firmware"]
-      .find(type => text.includes(type)) || entry.entity_id;
+    const text =
+      `${entry.entity_id} ${state?.attributes?.friendly_name || ""}`.toLowerCase();
+    return (
+      [
+        "battery",
+        "temperature",
+        "humidity",
+        "demand",
+        "signal",
+        "window",
+        "valve",
+        "firmware",
+      ].find((type) => text.includes(type)) || entry.entity_id
+    );
   }
 
   _isPowerEntry(entry) {
     const state = this._hass.states?.[entry.entity_id];
-    const deviceClass = String(state?.attributes?.device_class || entry.device_class || entry.original_device_class || "").toLowerCase();
-    return ["power","energy","current","voltage","power_factor","frequency"].includes(deviceClass)
-      || /(^|_)(power|energy|current|voltage|power_factor|frequency)($|_)/.test(entry.entity_id.toLowerCase());
+    const deviceClass = String(
+      state?.attributes?.device_class ||
+        entry.device_class ||
+        entry.original_device_class ||
+        "",
+    ).toLowerCase();
+    return (
+      [
+        "power",
+        "energy",
+        "current",
+        "voltage",
+        "power_factor",
+        "frequency",
+      ].includes(deviceClass) ||
+      /(^|_)(power|energy|current|voltage|power_factor|frequency)($|_)/.test(
+        entry.entity_id.toLowerCase(),
+      )
+    );
   }
 
   _statusEntryGroups(entries) {
     const keyed = new Map();
     for (const entry of entries) {
       const key = this._statusEntryGroupKey(entry);
-      if (!keyed.has(key)) keyed.set(key,[]);
+      if (!keyed.has(key)) keyed.set(key, []);
       keyed.get(key).push(entry);
     }
-    const repeated = new Set([...keyed].filter(([,items]) => items.length > 1).map(([key]) => key));
+    const repeated = new Set(
+      [...keyed].filter(([, items]) => items.length > 1).map(([key]) => key),
+    );
     const groups = [];
     let singles;
     for (const entry of entries) {
       const key = this._statusEntryGroupKey(entry);
       if (repeated.has(key)) {
-        if (!groups.some(group => group.key === key)) groups.push({key,entries:keyed.get(key)});
+        if (!groups.some((group) => group.key === key))
+          groups.push({ key, entries: keyed.get(key) });
       } else {
         if (!singles) {
-          singles = {key:"other",entries:[]};
+          singles = { key: "other", entries: [] };
           groups.push(singles);
         }
         singles.entries.push(entry);
       }
     }
-    return groups.map(group => group.entries);
+    return groups.map((group) => group.entries);
   }
 
   async _detailEntityCards(groups) {
-    return (await Promise.all(groups.map(group => this._nativeCard({
-      type:"entities",
-      entities:group.map(entry => ({entity:entry.entity_id,name:this._entityName(entry.entity_id)})),
-    })))).filter(Boolean);
+    return (
+      await Promise.all(
+        groups.map((group) =>
+          this._nativeCard({
+            type: "entities",
+            entities: group.map((entry) => ({
+              entity: entry.entity_id,
+              name: this._entityName(entry.entity_id),
+            })),
+          }),
+        ),
+      )
+    ).filter(Boolean);
   }
 
   async _detailDeviceEntitySections(entries, devices) {
     const groups = new Map();
     for (const entry of entries) {
       const key = entry.device_id || entry.entity_id;
-      if (!groups.has(key)) groups.set(key,[]);
+      if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(entry);
     }
     const content = [];
     const cards = [];
-    for (const [deviceId,group] of groups) {
+    for (const [deviceId, group] of groups) {
       const device = devices?.get?.(deviceId) || devices?.[deviceId];
       const card = await this._nativeCard({
-        type:"entities",
-        entities:group.map(entry => ({
-          entity:entry.entity_id,
-          name:this._entityNameWithoutDevice(entry.entity_id,device),
+        type: "entities",
+        entities: group.map((entry) => ({
+          entity: entry.entity_id,
+          name: this._entityNameWithoutDevice(entry.entity_id, device),
         })),
       });
       if (!card) continue;
@@ -1802,7 +2252,7 @@ class WiserRoomsPanel extends HTMLElement {
       content.push(card);
       cards.push(card);
     }
-    return {content,cards};
+    return { content, cards };
   }
 
   _parameterAttributeKeys(attributes) {
@@ -1810,26 +2260,59 @@ class WiserRoomsPanel extends HTMLElement {
       ...this._scheduleAttributeKeys(attributes),
       ...this._positionAttributeKeys(attributes),
       ...this._stateAttributeKeys(attributes),
-      "vendor","name","room","model","product_type","product_identifier","product_model","serial_number","firmware",
-      "type","uuid","device_id","node_id","zigbee_channel","displayed_signal_strength","hub_route","repeater",
-      "parent_node_id","device_reception_rssi","device_reception_lqi",
-      "controller_reception_rssi","controller_reception_lqi","device_reception_RSSI","device_reception_LQI","device_reception_percent",
-      "controller_reception_RSSI","controller_reception_LQI","controller_reception_percent",
+      "vendor",
+      "name",
+      "room",
+      "model",
+      "product_type",
+      "product_identifier",
+      "product_model",
+      "serial_number",
+      "firmware",
+      "type",
+      "uuid",
+      "device_id",
+      "node_id",
+      "zigbee_channel",
+      "displayed_signal_strength",
+      "hub_route",
+      "repeater",
+      "parent_node_id",
+      "device_reception_rssi",
+      "device_reception_lqi",
+      "controller_reception_rssi",
+      "controller_reception_lqi",
+      "device_reception_RSSI",
+      "device_reception_LQI",
+      "device_reception_percent",
+      "controller_reception_RSSI",
+      "controller_reception_LQI",
+      "controller_reception_percent",
     ]);
-    return this._availableAttributeKeys(attributes,key => !excluded.has(key));
+    return this._availableAttributeKeys(
+      attributes,
+      (key) => !excluded.has(key),
+    );
   }
 
   _attributeLabel(key, state) {
-    return window.WiserRoomsLocalize.attributeLabel(this._hass,key,state);
+    return window.WiserRoomsLocalize.attributeLabel(this._hass, key, state);
   }
 
   _attributeValue(value, key = "", state) {
-    return window.WiserRoomsLocalize.attributeValue(this._hass,value,key,state);
+    return window.WiserRoomsLocalize.attributeValue(
+      this._hass,
+      value,
+      key,
+      state,
+    );
   }
 
   _detailAttributeGroup(titleKey, attributes, keys) {
-    const rows = this._detailAttributeRows(attributes,keys);
-    return rows.length ? this._identificationGroup(titleKey,rows).section : undefined;
+    const rows = this._detailAttributeRows(attributes, keys);
+    return rows.length
+      ? this._identificationGroup(titleKey, rows).section
+      : undefined;
   }
 
   _identificationGroup(titleKey, rows) {
@@ -1837,7 +2320,9 @@ class WiserRoomsPanel extends HTMLElement {
     section.className = "detail-identification-section";
     const list = document.createElement("dl");
     list.className = "detail-identification-list";
-    for (const [attributeKey,key,value] of rows.filter(([, ,item]) => item !== undefined && item !== null && item !== "")) {
+    for (const [attributeKey, key, value] of rows.filter(
+      ([, , item]) => item !== undefined && item !== null && item !== "",
+    )) {
       const row = document.createElement("div");
       row.className = "detail-identification-row";
       const icon = document.createElement("ha-icon");
@@ -1846,7 +2331,7 @@ class WiserRoomsPanel extends HTMLElement {
       const description = document.createElement("dd");
       term.textContent = this._t(key);
       description.textContent = String(value);
-      row.append(icon,term,description);
+      row.append(icon, term, description);
       list.append(row);
     }
     if (titleKey) {
@@ -1855,24 +2340,39 @@ class WiserRoomsPanel extends HTMLElement {
       section.append(heading);
     }
     section.append(list);
-    return {section,count:list.children.length};
+    return { section, count: list.children.length };
   }
 
   _detailAttributeIcon(key) {
     if (key === "facade") return "mdi:compass-outline";
     if (key === "covering_type") return "mdi:window-shutter";
     if (key.includes("derogation")) return "mdi:timer-outline";
-    if (key.includes("schedule") || key.includes("day_change")) return "mdi:clock-outline";
-    if (key.includes("temperature") || key.endsWith("_temp")) return "mdi:thermometer";
+    if (key.includes("schedule") || key.includes("day_change"))
+      return "mdi:clock-outline";
+    if (key.includes("temperature") || key.endsWith("_temp"))
+      return "mdi:thermometer";
     if (key.includes("humidity")) return "mdi:water-percent";
-    if (key.includes("position") || key.includes("lift") || key.includes("tilt")) return "mdi:window-shutter-settings";
+    if (
+      key.includes("position") ||
+      key.includes("lift") ||
+      key.includes("tilt")
+    )
+      return "mdi:window-shutter-settings";
     if (key.includes("comfort")) return "mdi:sofa";
-    if (key.includes("mode") || key.includes("source")) return "mdi:tune-variant";
+    if (key.includes("mode") || key.includes("source"))
+      return "mdi:tune-variant";
     if (key.endsWith("_id")) return "mdi:identifier";
     return "mdi:information-outline";
   }
 
-  _identificationCard(iconName, labelKey, value, secondaryLabelKey, secondaryValue, signal = false) {
+  _identificationCard(
+    iconName,
+    labelKey,
+    value,
+    secondaryLabelKey,
+    secondaryValue,
+    signal = false,
+  ) {
     if (value === undefined || value === null || value === "") return undefined;
     const card = document.createElement("div");
     card.className = `detail-id-card${signal ? " signal" : ""}`;
@@ -1882,12 +2382,16 @@ class WiserRoomsPanel extends HTMLElement {
     const headline = document.createElement("strong");
     headline.textContent = `${this._t(labelKey)} = ${value}`;
     text.append(headline);
-    if (secondaryValue !== undefined && secondaryValue !== null && secondaryValue !== "") {
+    if (
+      secondaryValue !== undefined &&
+      secondaryValue !== null &&
+      secondaryValue !== ""
+    ) {
       const secondary = document.createElement("small");
       secondary.textContent = `${this._t(secondaryLabelKey)} = ${secondaryValue}`;
       text.append(secondary);
     }
-    card.append(icon,text);
+    card.append(icon, text);
     return card;
   }
 
@@ -1899,55 +2403,129 @@ class WiserRoomsPanel extends HTMLElement {
     const list = document.createElement("div");
     list.className = "detail-id-list";
     list.append(...cards.filter(Boolean));
-    section.append(heading,list);
-    return {section,count:list.children.length};
+    section.append(heading, list);
+    return { section, count: list.children.length };
   }
 
   _receptionSignal(attributes, prefix, formatValue) {
     const parts = [];
-    for (const metric of ["rssi","lqi"]) {
-      const key = attributes[`${prefix}_${metric}`] != null
-        ? `${prefix}_${metric}` : `${prefix}_${metric.toUpperCase()}`;
-      if (attributes[key] != null) parts.push(`${formatValue(key)} ${metric.toUpperCase()}`);
+    for (const metric of ["rssi", "lqi"]) {
+      const key =
+        attributes[`${prefix}_${metric}`] != null
+          ? `${prefix}_${metric}`
+          : `${prefix}_${metric.toUpperCase()}`;
+      if (attributes[key] != null)
+        parts.push(`${formatValue(key)} ${metric.toUpperCase()}`);
     }
     return parts.join(" · ");
   }
 
   _deviceIdentificationCards(device, signalState, primaryAttributes = {}) {
-    const attributes = {...primaryAttributes,...(signalState?.attributes || {})};
-    const productIdentifier = attributes.product_identifier || attributes.product_type || device?.model;
+    const attributes = {
+      ...primaryAttributes,
+      ...(signalState?.attributes || {}),
+    };
+    const productIdentifier =
+      attributes.product_identifier || attributes.product_type || device?.model;
     const productType = attributes.product_type || device?.model;
-    const productReference = attributes.product_model || attributes.model_identifier || attributes.model;
+    const productReference =
+      attributes.product_model ||
+      attributes.model_identifier ||
+      attributes.model;
     const serial = attributes.serial_number || device?.serial_number;
     const firmware = attributes.firmware || device?.sw_version;
     const route = attributes.hub_route
-      ? `${this._attributeValue(attributes.hub_route,"hub_route",signalState)}${attributes.repeater ? ` (${attributes.repeater})` : ""}`
+      ? `${this._attributeValue(attributes.hub_route, "hub_route", signalState)}${attributes.repeater ? ` (${attributes.repeater})` : ""}`
       : attributes.repeater;
     const unknown = this._hass.localize?.("state.default.unknown") || "Unknown";
-    const primaryState = Object.values(this._hass.states || {}).find(state => state.attributes === primaryAttributes);
-    const formatReception = key => {
+    const primaryState = Object.values(this._hass.states || {}).find(
+      (state) => state.attributes === primaryAttributes,
+    );
+    const formatReception = (key) => {
       const value = attributes[key];
       if (value == null) return undefined;
       // Preserve the source entity and attribute key, including older hub aliases.
       // HA 2026.7 formats numeric attributes using the user's number preferences.
-      const source = Object.hasOwn(signalState?.attributes || {},key) ? signalState : primaryState;
-      return source && this._hass.formatEntityAttributeValue?.(source,key,value) || String(value);
+      const source = Object.hasOwn(signalState?.attributes || {}, key)
+        ? signalState
+        : primaryState;
+      return (
+        (source &&
+          this._hass.formatEntityAttributeValue?.(source, key, value)) ||
+        String(value)
+      );
     };
-    const deviceReception = this._receptionSignal(attributes,"device_reception",formatReception);
-    const controllerReception = this._receptionSignal(attributes,"controller_reception",formatReception);
+    const deviceReception = this._receptionSignal(
+      attributes,
+      "device_reception",
+      formatReception,
+    );
+    const controllerReception = this._receptionSignal(
+      attributes,
+      "controller_reception",
+      formatReception,
+    );
     return {
-      identity:[
-        this._identificationCard("mdi:memory","panel_device_equipment",productIdentifier,"panel_product_type",productType),
-        this._identificationCard("mdi:format-list-bulleted","panel_device_reference",productReference,"panel_product_type",productIdentifier),
-        this._identificationCard("mdi:numeric","panel_device_serial",serial,"panel_device_firmware",firmware),
+      identity: [
+        this._identificationCard(
+          "mdi:memory",
+          "panel_device_equipment",
+          productIdentifier,
+          "panel_product_type",
+          productType,
+        ),
+        this._identificationCard(
+          "mdi:format-list-bulleted",
+          "panel_device_reference",
+          productReference,
+          "panel_product_type",
+          productIdentifier,
+        ),
+        this._identificationCard(
+          "mdi:numeric",
+          "panel_device_serial",
+          serial,
+          "panel_device_firmware",
+          firmware,
+        ),
       ].filter(Boolean),
-      zigbee:[
-        this._identificationCard("mdi:zigbee","panel_zigbee_channel",attributes.zigbee_channel),
-        this._identificationCard("mdi:signal","panel_signal_quality",(attributes.displayed_signal_strength != null
-          ? this._attributeValue(attributes.displayed_signal_strength,"displayed_signal_strength",signalState)
-          : signalState && this._hass.formatEntityState?.(signalState)),"panel_hub_route",route,true),
-        this._identificationCard("mdi:signal-cellular-outline","panel_device_reception",formatReception("device_reception_percent") ?? (deviceReception ? unknown : undefined),"panel_device_reception_details",deviceReception),
-        this._identificationCard("mdi:signal-cellular-3","panel_controller_reception",formatReception("controller_reception_percent") ?? (controllerReception ? unknown : undefined),"panel_controller_reception_details",controllerReception,true),
+      zigbee: [
+        this._identificationCard(
+          "mdi:zigbee",
+          "panel_zigbee_channel",
+          attributes.zigbee_channel,
+        ),
+        this._identificationCard(
+          "mdi:signal",
+          "panel_signal_quality",
+          attributes.displayed_signal_strength != null
+            ? this._attributeValue(
+                attributes.displayed_signal_strength,
+                "displayed_signal_strength",
+                signalState,
+              )
+            : signalState && this._hass.formatEntityState?.(signalState),
+          "panel_hub_route",
+          route,
+          true,
+        ),
+        this._identificationCard(
+          "mdi:signal-cellular-outline",
+          "panel_device_reception",
+          formatReception("device_reception_percent") ??
+            (deviceReception ? unknown : undefined),
+          "panel_device_reception_details",
+          deviceReception,
+        ),
+        this._identificationCard(
+          "mdi:signal-cellular-3",
+          "panel_controller_reception",
+          formatReception("controller_reception_percent") ??
+            (controllerReception ? unknown : undefined),
+          "panel_controller_reception_details",
+          controllerReception,
+          true,
+        ),
       ].filter(Boolean),
     };
   }
@@ -1957,17 +2535,23 @@ class WiserRoomsPanel extends HTMLElement {
     const local = this._hass?.devices?.[deviceId];
     if (local) return local;
     if (!this._deviceRegistryPromise) {
-      this._deviceRegistryPromise = this._hass.callWS({type:"config/device_registry/list"})
+      this._deviceRegistryPromise = this._hass
+        .callWS({ type: "config/device_registry/list" })
         .catch(() => []);
     }
-    return (await this._deviceRegistryPromise).find(device => device.id === deviceId);
+    return (await this._deviceRegistryPromise).find(
+      (device) => device.id === deviceId,
+    );
   }
 
   async _deviceRegistryEntries() {
-    const local = Object.entries(this._hass?.devices || {}).map(([id,device]) => ({id,...device}));
+    const local = Object.entries(this._hass?.devices || {}).map(
+      ([id, device]) => ({ id, ...device }),
+    );
     if (local.length) return local;
     if (!this._deviceRegistryPromise) {
-      this._deviceRegistryPromise = this._hass.callWS({type:"config/device_registry/list"})
+      this._deviceRegistryPromise = this._hass
+        .callWS({ type: "config/device_registry/list" })
         .catch(() => []);
     }
     return this._deviceRegistryPromise;
@@ -1985,41 +2569,79 @@ class WiserRoomsPanel extends HTMLElement {
     if (!entityId) return;
 
     await this._ensureEntityTranslations();
-    if (generation !== this._detailGeneration || entityId !== this._detailEntity) return;
+    if (
+      generation !== this._detailGeneration ||
+      entityId !== this._detailEntity
+    )
+      return;
     const context = await this._deviceContext(entityId);
-    if (generation !== this._detailGeneration || entityId !== this._detailEntity) return;
+    if (
+      generation !== this._detailGeneration ||
+      entityId !== this._detailEntity
+    )
+      return;
     this._detailNeedsHydration = context.pendingData;
     if (this._detailNeedsHydration) {
-      const delayMs = Math.min(250 * 2 ** Math.min(this._detailHydrationAttempts || 0,3),2000);
+      const delayMs = Math.min(
+        250 * 2 ** Math.min(this._detailHydrationAttempts || 0, 3),
+        2000,
+      );
       this._scheduleDetailHydration(delayMs);
     } else {
       this._stopDetailHydration();
     }
     const climate = this._climateRoomContext(context);
     const scopedEntries = climate?.entries || context.deviceEntries;
-    const signalStates = scopedEntries.map(entry => this._hass.states?.[entry.entity_id])
-      .filter(state => state?.attributes?.zigbee_channel !== undefined
-        || state?.attributes?.displayed_signal_strength !== undefined);
-    const signalState = context.deviceEntries.map(entry => this._hass.states?.[entry.entity_id])
-      .find(state => state?.attributes?.zigbee_channel !== undefined
-        || state?.attributes?.displayed_signal_strength !== undefined) || signalStates[0];
-    const signalIds = new Set(signalStates.map(state => state.entity_id));
-    const domain = entry => entry.entity_id.split(".")[0];
-    const states = scopedEntries.filter(entry => entry.entity_id !== entityId
-      && !signalIds.has(entry.entity_id)
-      && entry.entity_category !== "config"
-      && entry.entity_category !== "diagnostic"
-      && ["sensor","binary_sensor"].includes(domain(entry)));
-    const settings = scopedEntries.filter(entry => entry.entity_id !== entityId
-      && !signalIds.has(entry.entity_id)
-      && (entry.entity_category === "config" || ["select","number","switch","button"].includes(domain(entry))));
+    const signalStates = scopedEntries
+      .map((entry) => this._hass.states?.[entry.entity_id])
+      .filter(
+        (state) =>
+          state?.attributes?.zigbee_channel !== undefined ||
+          state?.attributes?.displayed_signal_strength !== undefined,
+      );
+    const signalState =
+      context.deviceEntries
+        .map((entry) => this._hass.states?.[entry.entity_id])
+        .find(
+          (state) =>
+            state?.attributes?.zigbee_channel !== undefined ||
+            state?.attributes?.displayed_signal_strength !== undefined,
+        ) || signalStates[0];
+    const signalIds = new Set(signalStates.map((state) => state.entity_id));
+    const domain = (entry) => entry.entity_id.split(".")[0];
+    const states = scopedEntries.filter(
+      (entry) =>
+        entry.entity_id !== entityId &&
+        !signalIds.has(entry.entity_id) &&
+        entry.entity_category !== "config" &&
+        entry.entity_category !== "diagnostic" &&
+        ["sensor", "binary_sensor"].includes(domain(entry)),
+    );
+    const settings = scopedEntries.filter(
+      (entry) =>
+        entry.entity_id !== entityId &&
+        !signalIds.has(entry.entity_id) &&
+        (entry.entity_category === "config" ||
+          ["select", "number", "switch", "button"].includes(domain(entry))),
+    );
     const deviceSettings = climate
-      ? settings.filter(entry => String(context.devices?.get(entry.device_id)?.model || "").toLowerCase() !== "room")
+      ? settings.filter(
+          (entry) =>
+            String(
+              context.devices?.get(entry.device_id)?.model || "",
+            ).toLowerCase() !== "room",
+        )
       : settings;
-    const selectedIsRoom = String(context.device?.model || "").toLowerCase() === "room";
-    const roomSettings = (climate ? settings : []).filter(entry => entry.entity_id !== entityId
-      && String(context.devices?.get(entry.device_id)?.model || "").toLowerCase() === "room"
-      && entry.entity_category !== "diagnostic");
+    const selectedIsRoom =
+      String(context.device?.model || "").toLowerCase() === "room";
+    const roomSettings = (climate ? settings : []).filter(
+      (entry) =>
+        entry.entity_id !== entityId &&
+        String(
+          context.devices?.get(entry.device_id)?.model || "",
+        ).toLowerCase() === "room" &&
+        entry.entity_category !== "diagnostic",
+    );
     const primaryAttributes = this._hass.states?.[entityId]?.attributes || {};
     const detailType = this._detailDeviceType(entityId);
     let content;
@@ -2029,39 +2651,73 @@ class WiserRoomsPanel extends HTMLElement {
       const type = this._detailDeviceType(entityId);
       card.setConfig({
         ...this._deviceCardConfig(this._activeHub, type),
-        title:this._entityName(entityId),
-        device_types:[type],
-        entities:[entityId],
-        device_order:[entityId],
-        excluded_entities:[],
-        device_columns:1,
-        mobile_device_columns:1,
-        _panel_hide_title:true,
-        _panel_card_click:false,
+        title: this._entityName(entityId),
+        device_types: [type],
+        entities: [entityId],
+        device_order: [entityId],
+        excluded_entities: [],
+        device_columns: 1,
+        mobile_device_columns: 1,
+        _panel_hide_title: true,
+        _panel_card_click: false,
       });
       card.hass = this._hass;
       const columns = document.createElement("div");
       columns.className = "detail-columns";
-      columns.append(this._detailSummary(entityId,this._climateProductDevice(climate) || context.device),this._detailColumn(undefined,card));
+      columns.append(
+        this._detailSummary(
+          entityId,
+          this._climateProductDevice(climate) || context.device,
+        ),
+        this._detailColumn(undefined, card),
+      );
       this._detailCards.push(card);
       content = columns;
     } else if (this._activeDetailTab === "states") {
       const statusKeys = this._stateAttributeKeys(primaryAttributes);
       const isPlugDetail = detailType === "plugs";
-      const powerEntries = isPlugDetail ? states.filter(entry => this._isPowerEntry(entry)) : [];
-      const modeEntries = isPlugDetail ? states.filter(entry => !this._isPowerEntry(entry)) : [];
-      const modeCards = await this._detailEntityCards(this._statusEntryGroups(modeEntries));
+      const powerEntries = isPlugDetail
+        ? states.filter((entry) => this._isPowerEntry(entry))
+        : [];
+      const modeEntries = isPlugDetail
+        ? states.filter((entry) => !this._isPowerEntry(entry))
+        : [];
+      const modeCards = await this._detailEntityCards(
+        this._statusEntryGroups(modeEntries),
+      );
       const deviceSections = isPlugDetail
-        ? {content:[],cards:await this._detailEntityCards(this._statusEntryGroups(powerEntries))}
-        : await this._detailDeviceEntitySections(states,context.devices);
-      const status = this._detailAttributeGroup(undefined,primaryAttributes,statusKeys);
-      const seasonal = detailType === "shutters" ? this._shutterComfortGroup(context,entityId) : undefined;
-      const positions = this._detailAttributeGroup(undefined,primaryAttributes,this._positionAttributeKeys(primaryAttributes));
-      const schedule = this._detailAttributeGroup(undefined,primaryAttributes,this._scheduleAttributeKeys(primaryAttributes));
+        ? {
+            content: [],
+            cards: await this._detailEntityCards(
+              this._statusEntryGroups(powerEntries),
+            ),
+          }
+        : await this._detailDeviceEntitySections(states, context.devices);
+      const status = this._detailAttributeGroup(
+        undefined,
+        primaryAttributes,
+        statusKeys,
+      );
+      const seasonal =
+        detailType === "shutters"
+          ? this._shutterComfortGroup(context, entityId)
+          : undefined;
+      const positions = this._detailAttributeGroup(
+        undefined,
+        primaryAttributes,
+        this._positionAttributeKeys(primaryAttributes),
+      );
+      const schedule = this._detailAttributeGroup(
+        undefined,
+        primaryAttributes,
+        this._scheduleAttributeKeys(primaryAttributes),
+      );
       const columns = document.createElement("div");
       const middleTitle = isPlugDetail
         ? "panel_modes"
-        : detailType === "shutters" ? "panel_positions" : "panel_devices";
+        : detailType === "shutters"
+          ? "panel_positions"
+          : "panel_devices";
       const middleCards = isPlugDetail ? modeCards : deviceSections.cards;
       const middleContent = isPlugDetail ? modeCards : deviceSections.content;
       const middleAttributeGroup = isPlugDetail ? undefined : positions;
@@ -2069,89 +2725,186 @@ class WiserRoomsPanel extends HTMLElement {
         middleTitle,
         middleAttributeGroup,
         ...middleContent,
-        !middleAttributeGroup && !middleCards.length ? this._emptyDetail() : undefined,
+        !middleAttributeGroup && !middleCards.length
+          ? this._emptyDetail()
+          : undefined,
       );
-      const scheduleColumn = this._detailColumn("panel_schedule",schedule || this._emptyDetail());
+      const scheduleColumn = this._detailColumn(
+        "panel_schedule",
+        schedule || this._emptyDetail(),
+      );
       if (isPlugDetail && deviceSections.cards.length) {
         const powerHeading = document.createElement("h3");
         powerHeading.textContent = this._t("panel_power");
-        scheduleColumn.append(powerHeading,...deviceSections.cards);
+        scheduleColumn.append(powerHeading, ...deviceSections.cards);
       }
       columns.className = "detail-columns three-column status";
       columns.append(
-        this._detailColumn("panel_detail_states",status,seasonal,!status && !seasonal ? this._emptyDetail() : undefined),
+        this._detailColumn(
+          "panel_detail_states",
+          status,
+          seasonal,
+          !status && !seasonal ? this._emptyDetail() : undefined,
+        ),
         middle,
         scheduleColumn,
       );
-      this._detailCards.push(...middleCards,...(isPlugDetail ? deviceSections.cards : []));
+      this._detailCards.push(
+        ...middleCards,
+        ...(isPlugDetail ? deviceSections.cards : []),
+      );
       content = columns;
     } else if (this._activeDetailTab === "settings") {
-      const physicalSettings = climate ? deviceSettings : selectedIsRoom ? [] : deviceSettings;
+      const physicalSettings = climate
+        ? deviceSettings
+        : selectedIsRoom
+          ? []
+          : deviceSettings;
       const roomCard = roomSettings.length
-        ? await this._nativeCard({type:"entities", entities:roomSettings.map(entry => ({entity:entry.entity_id,name:this._entityName(entry.entity_id)}))})
+        ? await this._nativeCard({
+            type: "entities",
+            entities: roomSettings.map((entry) => ({
+              entity: entry.entity_id,
+              name: this._entityName(entry.entity_id),
+            })),
+          })
         : undefined;
       const columns = document.createElement("div");
       if (climate) {
         const parameterKeys = this._parameterAttributeKeys(primaryAttributes);
-        const deviceSections = await this._detailDeviceEntitySections(physicalSettings,context.devices);
-        const parameters = this._detailAttributeGroup(undefined,primaryAttributes,parameterKeys);
+        const deviceSections = await this._detailDeviceEntitySections(
+          physicalSettings,
+          context.devices,
+        );
+        const parameters = this._detailAttributeGroup(
+          undefined,
+          primaryAttributes,
+          parameterKeys,
+        );
         columns.className = "detail-columns three-column settings";
         columns.append(
-          this._detailColumn("panel_parameters",parameters || this._emptyDetail()),
-          this._detailColumn("panel_detail_settings",...deviceSections.content,!deviceSections.cards.length ? this._emptyDetail() : undefined),
-          this._detailColumn("panel_seasonal_comfort",roomCard || this._emptyDetail()),
+          this._detailColumn(
+            "panel_parameters",
+            parameters || this._emptyDetail(),
+          ),
+          this._detailColumn(
+            "panel_detail_settings",
+            ...deviceSections.content,
+            !deviceSections.cards.length ? this._emptyDetail() : undefined,
+          ),
+          this._detailColumn(
+            "panel_seasonal_comfort",
+            roomCard || this._emptyDetail(),
+          ),
         );
         this._detailCards.push(...deviceSections.cards);
       } else {
-        const settingSections = await this._detailDeviceEntitySections(physicalSettings,context.devices);
-        const allParameterKeys = this._parameterAttributeKeys(primaryAttributes);
-        const seasonalKeys = detailType === "shutters" ? this._seasonalComfortAttributeKeys(primaryAttributes) : [];
+        const settingSections = await this._detailDeviceEntitySections(
+          physicalSettings,
+          context.devices,
+        );
+        const allParameterKeys =
+          this._parameterAttributeKeys(primaryAttributes);
+        const seasonalKeys =
+          detailType === "shutters"
+            ? this._seasonalComfortAttributeKeys(primaryAttributes)
+            : [];
         const seasonalKeySet = new Set(seasonalKeys);
-        const parameters = this._detailAttributeGroup(undefined,primaryAttributes,allParameterKeys.filter(key => !seasonalKeySet.has(key)));
-        const seasonal = this._detailAttributeGroup(undefined,primaryAttributes,seasonalKeys);
+        const parameters = this._detailAttributeGroup(
+          undefined,
+          primaryAttributes,
+          allParameterKeys.filter((key) => !seasonalKeySet.has(key)),
+        );
+        const seasonal = this._detailAttributeGroup(
+          undefined,
+          primaryAttributes,
+          seasonalKeys,
+        );
         columns.className = `detail-columns${seasonal ? " three-column" : ""} settings`;
         columns.append(
-          this._detailColumn("panel_parameters",parameters || this._emptyDetail()),
-          this._detailColumn("panel_detail_settings",...settingSections.content,!settingSections.cards.length ? this._emptyDetail() : undefined),
+          this._detailColumn(
+            "panel_parameters",
+            parameters || this._emptyDetail(),
+          ),
+          this._detailColumn(
+            "panel_detail_settings",
+            ...settingSections.content,
+            !settingSections.cards.length ? this._emptyDetail() : undefined,
+          ),
         );
-        if (seasonal) columns.append(this._detailColumn("panel_seasonal_comfort",seasonal));
+        if (seasonal)
+          columns.append(
+            this._detailColumn("panel_seasonal_comfort", seasonal),
+          );
         this._detailCards.push(...settingSections.cards);
       }
       if (roomCard) this._detailCards.push(roomCard);
       content = columns;
     } else if (this._activeDetailTab === "activity") {
-      const activityEntities = [entityId,...scopedEntries
-        .filter(entry => entry.entity_id !== entityId
-          && !signalIds.has(entry.entity_id)
-          && entry.entity_category !== "diagnostic")
-        .map(entry => entry.entity_id)];
+      const activityEntities = [
+        entityId,
+        ...scopedEntries
+          .filter(
+            (entry) =>
+              entry.entity_id !== entityId &&
+              !signalIds.has(entry.entity_id) &&
+              entry.entity_category !== "diagnostic",
+          )
+          .map((entry) => entry.entity_id),
+      ];
       const activity = entityId
-        ? await this._nativeCard({type:"logbook", entities:[...new Set(activityEntities)], hours_to_show:24})
+        ? await this._nativeCard({
+            type: "logbook",
+            entities: [...new Set(activityEntities)],
+            hours_to_show: 24,
+          })
         : undefined;
       if (activity) {
         activity.className = "detail-activity";
-        content = this._detailColumn("panel_detail_activity",activity);
+        content = this._detailColumn("panel_detail_activity", activity);
         this._detailCards.push(activity);
       }
     } else if (this._activeDetailTab === "identification") {
-      if (generation !== this._detailGeneration || entityId !== this._detailEntity) return;
+      if (
+        generation !== this._detailGeneration ||
+        entityId !== this._detailEntity
+      )
+        return;
       const identification = document.createElement("div");
       identification.className = "detail-identification";
       const identityCards = [];
       const zigbeeCards = [];
       if (climate) {
         for (const device of climate.physicalDevices) {
-          const details = this._deviceIdentificationCards(device,climate.signalStates.get(device.id));
-          if (details.identity.length) identityCards.push(this._deviceSectionHeading(device),...details.identity);
-          if (details.zigbee.length) zigbeeCards.push(this._deviceSectionHeading(device),...details.zigbee);
+          const details = this._deviceIdentificationCards(
+            device,
+            climate.signalStates.get(device.id),
+          );
+          if (details.identity.length)
+            identityCards.push(
+              this._deviceSectionHeading(device),
+              ...details.identity,
+            );
+          if (details.zigbee.length)
+            zigbeeCards.push(
+              this._deviceSectionHeading(device),
+              ...details.zigbee,
+            );
         }
       } else {
-        const details = this._deviceIdentificationCards(context.device,signalState,primaryAttributes);
+        const details = this._deviceIdentificationCards(
+          context.device,
+          signalState,
+          primaryAttributes,
+        );
         identityCards.push(...details.identity);
         zigbeeCards.push(...details.zigbee);
       }
-      const identity = this._identificationSection("panel_identification",identityCards);
-      const zigbee = this._identificationSection("panel_zigbee",zigbeeCards);
+      const identity = this._identificationSection(
+        "panel_identification",
+        identityCards,
+      );
+      const zigbee = this._identificationSection("panel_zigbee", zigbeeCards);
       if (identity.count) identification.append(identity.section);
       if (zigbee.count) identification.append(zigbee.section);
       target.append(identification);
@@ -2160,11 +2913,17 @@ class WiserRoomsPanel extends HTMLElement {
       }
     }
 
-    if (generation !== this._detailGeneration || entityId !== this._detailEntity) return;
-    if (!content && this._activeDetailTab !== "identification") content = this._emptyDetail();
+    if (
+      generation !== this._detailGeneration ||
+      entityId !== this._detailEntity
+    )
+      return;
+    if (!content && this._activeDetailTab !== "identification")
+      content = this._emptyDetail();
     if (content) {
       target.append(content);
-      if (content.localName === "wiser-controls-card" || content.config) this._detailCards.push(content);
+      if (content.localName === "wiser-controls-card" || content.config)
+        this._detailCards.push(content);
     }
   }
 
@@ -2178,40 +2937,43 @@ class WiserRoomsPanel extends HTMLElement {
       default_view: _unusedDefaultView,
       device_view_configs: _unusedDeviceViewConfigs,
       ...stored
-    } =
-      this._config.card_configs?.[hub] || {};
+    } = this._config.card_configs?.[hub] || {};
     const Card = customElements.get("wiser-controls-card");
     const normalized = this._sanitiseStoredCardConfig(
       Card?.orderConfig?.(stored) || stored,
     );
-    return Card?.orderConfig?.({
-      title: this._config.hubs.length > 1 ? hub : "Wiser controls",
-      ...normalized,
-      mobile_device_columns: normalized.mobile_device_columns ?? 1,
-      type: "custom:wiser-controls-card",
-      hubs: [this._hubId(hub)],
-      _panel_hide_title: true,
-      _panel_card_click: true,
-    }) || normalized;
+    return (
+      Card?.orderConfig?.({
+        title: this._config.hubs.length > 1 ? hub : "Wiser controls",
+        ...normalized,
+        mobile_device_columns: normalized.mobile_device_columns ?? 1,
+        type: "custom:wiser-controls-card",
+        hubs: [this._hubId(hub)],
+        _panel_hide_title: true,
+        _panel_card_click: true,
+      }) || normalized
+    );
   }
 
   _sanitiseStoredCardConfig(config) {
-    const sanitised = {...config};
-    if (Object.hasOwn(sanitised,"device_options")) {
+    const sanitised = { ...config };
+    if (Object.hasOwn(sanitised, "device_options")) {
       if (
-        !sanitised.device_options
-        || typeof sanitised.device_options !== "object"
-        || Array.isArray(sanitised.device_options)
+        !sanitised.device_options ||
+        typeof sanitised.device_options !== "object" ||
+        Array.isArray(sanitised.device_options)
       ) {
         delete sanitised.device_options;
         return sanitised;
       }
       sanitised.device_options = Object.fromEntries(
-        Object.entries(sanitised.device_options).filter(([entityId, options]) =>
-          CONTROL_ENTITY_ID.test(entityId)
-          && options
-          && typeof options === "object"
-          && !Array.isArray(options)),
+        Object.entries(sanitised.device_options).filter(
+          ([entityId, options]) =>
+            CONTROL_ENTITY_ID.test(entityId) &&
+            options &&
+            typeof options === "object" &&
+            !Array.isArray(options),
+        ),
       );
       if (!Object.keys(sanitised.device_options).length) {
         delete sanitised.device_options;
@@ -2221,34 +2983,48 @@ class WiserRoomsPanel extends HTMLElement {
   }
 
   _storedDeviceCardConfig(hub, type) {
-    const stored = this._config.card_configs?.[hub]?.device_view_configs?.[type];
+    const stored =
+      this._config.card_configs?.[hub]?.device_view_configs?.[type];
     const overview = this._storedCardConfig(hub);
-    const base = {...(stored && typeof stored === "object" ? stored : overview)};
-    if (overview.admin_only_header_controls === true) base.admin_only_header_controls = true;
+    const base = {
+      ...(stored && typeof stored === "object" ? stored : overview),
+    };
+    if (overview.admin_only_header_controls === true)
+      base.admin_only_header_controls = true;
     else delete base.admin_only_header_controls;
-    if (overview.header_button_style === "icon_only") base.header_button_style = "icon_only";
+    if (overview.header_button_style === "icon_only")
+      base.header_button_style = "icon_only";
     else delete base.header_button_style;
     const Card = customElements.get("wiser-controls-card");
     const normalized = this._sanitiseStoredCardConfig(
-      Card?.orderConfig?.({...base, device_types:[type]}) || {...base, device_types:[type]},
+      Card?.orderConfig?.({ ...base, device_types: [type] }) || {
+        ...base,
+        device_types: [type],
+      },
     );
-    return Card?.orderConfig?.({
-      ...normalized,
-      title: this._t(type),
-      mobile_device_columns: normalized.mobile_device_columns ?? 1,
-      type: "custom:wiser-controls-card",
-      hubs: [this._hubId(hub)],
-      device_types: [type],
-      _panel_hide_title: true,
-      _panel_card_click: true,
-    }) || normalized;
+    return (
+      Card?.orderConfig?.({
+        ...normalized,
+        title: this._t(type),
+        mobile_device_columns: normalized.mobile_device_columns ?? 1,
+        type: "custom:wiser-controls-card",
+        hubs: [this._hubId(hub)],
+        device_types: [type],
+        _panel_hide_title: true,
+        _panel_card_click: true,
+      }) || normalized
+    );
   }
 
   _effectiveCardConfig(config) {
-    const {default_view: _unusedDefaultView, mobile_device_columns, ...effective} = config;
+    const {
+      default_view: _unusedDefaultView,
+      mobile_device_columns,
+      ...effective
+    } = config;
     effective.device_columns = this._mobileMedia?.matches
-      ? mobile_device_columns ?? 1
-      : effective.device_columns ?? 1;
+      ? (mobile_device_columns ?? 1)
+      : (effective.device_columns ?? 1);
     return effective;
   }
 
@@ -2365,7 +3141,8 @@ class WiserRoomsPanel extends HTMLElement {
     this._yamlErrors.clear();
     this._yamlMode = false;
     this.shadowRoot.getElementById("editors").replaceChildren();
-    const cards = this._activeView === "devices" ? this._deviceCards : this._cards;
+    const cards =
+      this._activeView === "devices" ? this._deviceCards : this._cards;
     for (const card of cards || []) {
       card.hass = this._hass;
     }
@@ -2408,10 +3185,12 @@ class WiserRoomsPanel extends HTMLElement {
   }
 
   _normaliseDraft(hub, config) {
-    const {_panel_card_click: _unusedPanelCardClick, ...editableConfig} = config;
+    const { _panel_card_click: _unusedPanelCardClick, ...editableConfig } =
+      config;
     const normalized = {
       ...editableConfig,
-      default_view: editableConfig.default_view === "devices" ? "devices" : "overview",
+      default_view:
+        editableConfig.default_view === "devices" ? "devices" : "overview",
       type: "custom:wiser-controls-card",
       hubs: [this._hubId(hub)],
       _panel_hide_title: true,
@@ -2424,12 +3203,14 @@ class WiserRoomsPanel extends HTMLElement {
   _syncColumnForm(form, config) {
     const mobile = this._mobileMedia?.matches;
     const key = mobile ? "mobile_device_columns" : "device_columns";
-    form.schema = [{
-      name: key,
-      label: `Devices per row — ${mobile ? "mobile" : "desktop"}`,
-      selector: {number: {min: 1, max: 6, step: 1, mode: "box"}},
-    }];
-    form.data = {[key]: config[key] ?? 1};
+    form.schema = [
+      {
+        name: key,
+        label: `Devices per row — ${mobile ? "mobile" : "desktop"}`,
+        selector: { number: { min: 1, max: 6, step: 1, mode: "box" } },
+      },
+    ];
+    form.data = { [key]: config[key] ?? 1 };
   }
 
   _createColumnForm(hub, preview) {
@@ -2463,8 +3244,8 @@ class WiserRoomsPanel extends HTMLElement {
     selector.selector = {
       button_toggle: {
         options: [
-          {value:"overview", label:this._t("panel_overview")},
-          {value:"devices", label:this._t("panel_devices")},
+          { value: "overview", label: this._t("panel_overview") },
+          { value: "devices", label: this._t("panel_devices") },
         ],
       },
     };
@@ -2480,13 +3261,14 @@ class WiserRoomsPanel extends HTMLElement {
       selector.value = view;
     });
     field.append(label, selector);
-    return {field, selector};
+    return { field, selector };
   }
 
   _closeFeatureEditor(entry) {
     if (entry.featureState?.yamlInvalid) {
       this.shadowRoot.getElementById("editor-error").textContent = "";
-      this.shadowRoot.getElementById("save").disabled = this._yamlErrors.size > 0;
+      this.shadowRoot.getElementById("save").disabled =
+        this._yamlErrors.size > 0;
     }
     entry.featureState = undefined;
     entry.featureDetail.hidden = true;
@@ -2546,8 +3328,9 @@ class WiserRoomsPanel extends HTMLElement {
         this._setFeatureEditorModeButton(state.mode, false);
       }
     } catch (error) {
-      this.shadowRoot.getElementById("editor-error").textContent =
-        this._t("panel_feature_yaml_load_error");
+      this.shadowRoot.getElementById("editor-error").textContent = this._t(
+        "panel_feature_yaml_load_error",
+      );
       console.error("Unable to load Home Assistant YAML editor", error);
     } finally {
       state.mode.disabled = false;
@@ -2556,8 +3339,12 @@ class WiserRoomsPanel extends HTMLElement {
 
   async _openFeatureEditor(entry, event) {
     event.stopPropagation();
-    const {config, context, saveConfig, type} = event.detail || {};
-    if (type !== "feature" || !config?.type || typeof saveConfig !== "function") {
+    const { config, context, saveConfig, type } = event.detail || {};
+    if (
+      type !== "feature" ||
+      !config?.type ||
+      typeof saveConfig !== "function"
+    ) {
       return;
     }
 
@@ -2567,8 +3354,9 @@ class WiserRoomsPanel extends HTMLElement {
     const Feature = customElements.get(featureTag);
     const featureEditor = await Feature?.getConfigElement?.();
     if (!featureEditor) {
-      this.shadowRoot.getElementById("editor-error").textContent =
-        this._t("panel_feature_editor_error");
+      this.shadowRoot.getElementById("editor-error").textContent = this._t(
+        "panel_feature_editor_error",
+      );
       return;
     }
 
@@ -2622,7 +3410,8 @@ class WiserRoomsPanel extends HTMLElement {
   }
 
   _yamlConfig(hub) {
-    const {_panel_hide_title, _panel_card_click, ...config} = this._drafts[hub];
+    const { _panel_hide_title, _panel_card_click, ...config } =
+      this._drafts[hub];
     const Card = customElements.get("wiser-controls-card");
     return Card?.orderConfig?.(config) || config;
   }
@@ -2637,7 +3426,7 @@ class WiserRoomsPanel extends HTMLElement {
     };
     const routes =
       resolver.getRoutes?.([route]) ||
-      resolver._getRoutes?.({"wiser-yaml-editor": route});
+      resolver._getRoutes?.({ "wiser-yaml-editor": route });
     await routes?.routes?.["wiser-yaml-editor"]?.load?.();
 
     const router = document.createElement("developer-tools-router");
@@ -2652,7 +3441,10 @@ class WiserRoomsPanel extends HTMLElement {
     const yaml = document.createElement("ha-yaml-editor");
     yaml.defaultValue = this._yamlConfig(entry.hub);
     yaml.inDialog = true;
-    yaml.setAttribute("aria-label", this._t("panel_yaml_label", {hub:entry.hub}));
+    yaml.setAttribute(
+      "aria-label",
+      this._t("panel_yaml_label", { hub: entry.hub }),
+    );
     yaml.addEventListener("value-changed", (event) => {
       event.stopPropagation();
       if (!event.detail.isValid) {
@@ -2699,11 +3491,8 @@ class WiserRoomsPanel extends HTMLElement {
         this._editorEntries[0]?.yaml.children[0]?.focus?.();
       } else {
         for (const entry of this._editorEntries) {
-          entry.editor.setConfig({...this._drafts[entry.hub]});
-          this._syncColumnForm(
-            entry.columns,
-            this._drafts[entry.hub],
-          );
+          entry.editor.setConfig({ ...this._drafts[entry.hub] });
+          this._syncColumnForm(entry.columns, this._drafts[entry.hub]);
           entry.columns.hidden = false;
           entry.settings.hidden = false;
           entry.yaml.hidden = true;
@@ -2716,8 +3505,9 @@ class WiserRoomsPanel extends HTMLElement {
       }
       mode.textContent = this._editorModeLabel();
     } catch (error) {
-      this.shadowRoot.getElementById("editor-error").textContent =
-        this._t("panel_yaml_load_error");
+      this.shadowRoot.getElementById("editor-error").textContent = this._t(
+        "panel_yaml_load_error",
+      );
       console.error("Unable to load Home Assistant YAML editor", error);
     } finally {
       mode.disabled = false;
@@ -2779,15 +3569,12 @@ class WiserRoomsPanel extends HTMLElement {
           return;
         }
 
-        const config = this._normaliseDraft(
-          hub,
-          {
-            ...(this._editingView === "devices"
-              ? this._storedDeviceCardConfig(hub, this._editingDeviceType)
-              : this._storedCardConfig(hub)),
-            default_view: this._defaultView(hub),
-          },
-        );
+        const config = this._normaliseDraft(hub, {
+          ...(this._editingView === "devices"
+            ? this._storedDeviceCardConfig(hub, this._editingDeviceType)
+            : this._storedCardConfig(hub)),
+          default_view: this._defaultView(hub),
+        });
         this._drafts[hub] = config;
         editor.hideHubSelector = true;
         editor.hideVersion = true;
@@ -2800,25 +3587,24 @@ class WiserRoomsPanel extends HTMLElement {
         let preview;
         editor.addEventListener("config-changed", (event) => {
           event.stopPropagation();
-          this._drafts[hub] = this._normaliseDraft(
-            hub,
-            {
-              ...event.detail.config,
-              device_columns: this._drafts[hub].device_columns ?? 1,
-              mobile_device_columns:
-                this._drafts[hub].mobile_device_columns ?? 1,
-              default_view: this._drafts[hub].default_view,
-            },
-          );
+          this._drafts[hub] = this._normaliseDraft(hub, {
+            ...event.detail.config,
+            device_columns: this._drafts[hub].device_columns ?? 1,
+            mobile_device_columns: this._drafts[hub].mobile_device_columns ?? 1,
+            default_view: this._drafts[hub].default_view,
+          });
           if (preview) this._schedulePreview(preview, this._drafts[hub]);
         });
-        editor.setConfig({...config});
+        editor.setConfig({ ...config });
 
         preview = document.createElement("wiser-controls-card");
         preview.className = "editor-preview";
         preview.hass = this._hass;
         preview.setAttribute("editor-preview", "");
-        preview.setAttribute("aria-label", this._t("panel_preview_label", {hub}));
+        preview.setAttribute(
+          "aria-label",
+          this._t("panel_preview_label", { hub }),
+        );
         preview.setConfig(this._effectiveCardConfig(this._drafts[hub]));
 
         const columns = this._createColumnForm(hub, preview);
@@ -2871,8 +3657,7 @@ class WiserRoomsPanel extends HTMLElement {
       save.disabled = false;
       mode.disabled = false;
     } catch (error) {
-      errorMessage.textContent =
-        this._t("panel_editor_error");
+      errorMessage.textContent = this._t("panel_editor_error");
       console.error("Unable to open Wiser controls editor", error);
     }
   }
@@ -2882,30 +3667,35 @@ class WiserRoomsPanel extends HTMLElement {
     save.disabled = true;
 
     try {
-      const configs = Object.fromEntries(Object.entries(this._drafts).map(([hub, draft]) => {
-        const existing = this._config.card_configs?.[hub] || {};
-        const {
-          default_view,
-          _panel_hide_title: _unusedPanelHideTitle,
-          _panel_card_click: _unusedPanelCardClick,
-          ...cardConfig
-        } = draft;
-        if (this._editingView !== "devices") {
-          const merged = {...cardConfig, default_view};
-          if (existing.device_view_configs) {
-            merged.device_view_configs = existing.device_view_configs;
+      const configs = Object.fromEntries(
+        Object.entries(this._drafts).map(([hub, draft]) => {
+          const existing = this._config.card_configs?.[hub] || {};
+          const {
+            default_view,
+            _panel_hide_title: _unusedPanelHideTitle,
+            _panel_card_click: _unusedPanelCardClick,
+            ...cardConfig
+          } = draft;
+          if (this._editingView !== "devices") {
+            const merged = { ...cardConfig, default_view };
+            if (existing.device_view_configs) {
+              merged.device_view_configs = existing.device_view_configs;
+            }
+            return [hub, merged];
           }
-          return [hub, merged];
-        }
-        return [hub, {
-          ...existing,
-          default_view,
-          device_view_configs: {
-            ...existing.device_view_configs,
-            [this._editingDeviceType]: cardConfig,
-          },
-        }];
-      }));
+          return [
+            hub,
+            {
+              ...existing,
+              default_view,
+              device_view_configs: {
+                ...existing.device_view_configs,
+                [this._editingDeviceType]: cardConfig,
+              },
+            },
+          ];
+        }),
+      );
       await this._hass.callWS({
         type: "wiser/panel/configure",
         panel_id: this._config.panel_id,
@@ -2939,8 +3729,10 @@ class WiserRoomsPanel extends HTMLElement {
       if (Card?.panelApiVersion !== 1) {
         // Keep the UI translated and the original diagnostic English.
         throw Object.assign(new Error(this._t("panel_version_error")), {
-          code:"card_version_mismatch",
-          cause:new Error("Wiser Controls requires its matching controls card build"),
+          code: "card_version_mismatch",
+          cause: new Error(
+            "Wiser Controls requires its matching controls card build",
+          ),
         });
       }
       if (generation !== this._generation) {
@@ -2979,8 +3771,16 @@ class WiserRoomsPanel extends HTMLElement {
 
       const message = document.createElement("p");
       message.setAttribute("role", "alert");
-      const fallback = error?.code === "card_version_mismatch" ? error.message : this._t("panel_load_error");
-      const text = await window.WiserRoomsLocalize.errorMessage(this._hass, error, "wiser/controls/load", fallback);
+      const fallback =
+        error?.code === "card_version_mismatch"
+          ? error.message
+          : this._t("panel_load_error");
+      const text = await window.WiserRoomsLocalize.errorMessage(
+        this._hass,
+        error,
+        "wiser/controls/load",
+        fallback,
+      );
       if (generation !== this._generation) return;
       message.textContent = text;
 
@@ -2993,5 +3793,7 @@ class WiserRoomsPanel extends HTMLElement {
   }
 }
 
-if (!customElements.get("wiser-controls-panel")) customElements.define("wiser-controls-panel", WiserRoomsPanel);
-if (!customElements.get("wiser-rooms-panel")) customElements.define("wiser-rooms-panel", class extends WiserRoomsPanel {});
+if (!customElements.get("wiser-controls-panel"))
+  customElements.define("wiser-controls-panel", WiserRoomsPanel);
+if (!customElements.get("wiser-rooms-panel"))
+  customElements.define("wiser-rooms-panel", class extends WiserRoomsPanel {});

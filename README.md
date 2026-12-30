@@ -103,7 +103,9 @@ Wiser Home provides the shared device image catalogue. Under **UI options**, **P
 
 ## Build commands
 
-Run from this repository with Node dependencies already installed:
+Builds format source files with Prettier locally. CI checks formatting before bundling.
+
+Use Node.js 22 or newer and install the dependencies with `npm ci`. Then run the shared build commands.
 
 ```sh
 node scripts/build.mjs --dev
